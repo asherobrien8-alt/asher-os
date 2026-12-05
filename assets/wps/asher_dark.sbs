@@ -1,0 +1,19 @@
+# Asher OS status bar
+%Fl(2,13-Nunito-Bold.fnt)
+%Fl(3,13-Nunito-SemiBold.fnt)
+%Fl(4,15-Nunito-ExtraBold.fnt)
+%X(back.bmp)
+%xl(p,playstate.bmp,0,0,2)
+%Vi(-,6,32,308,-,1)
+%V(34,1,84,14,2)%Vf(ffffff)
+%al%cl:%cM %cP
+%V(34,15,84,14,3)%Vf(ffffff)
+%al%ca %cb %ce
+%V(118,8,100,16,4)%Vf(ffffff)
+%ac%?Lt<%Lt>
+%V(224,9,10,12,-)
+%?mp<|%xd(p,2)|%xd(p,1)|%xd(p,2)|%xd(p,2)>
+%V(238,8,42,14,4)%Vf(ffffff)
+%ar%bl%%
+%V(287,10,22,10,-)%Vf(4cd964)
+%bl(0,0,22,10)

@@ -1,0 +1,17 @@
+# Asher OS 2.7 status bar: MoonPod
+%Fl(2,14-PixelifyCrisp.fnt)
+%X(back.bmp)
+%Vi(-,6,34,308,202,1)
+%V(242,1,44,14,2)%Vf(ece4cf)
+%ar%bl%%
+%V(220,14,92,15,2)%Vf(ece4cf)
+%ar%?mh<LOCKED|%cl:%cM %cP>
+%V(140,14,84,15,2)%Vf(8a82a6)
+%ac%?Lt<%Lt|Settings>
+%?bl<%Vd(r)|%Vd(o)|%Vd(g)>
+%Vl(r,292,5,16,6,-)
+%bl(0,0,16,6,b_r.bmp)
+%Vl(o,292,5,16,6,-)
+%bl(0,0,16,6,b_o.bmp)
+%Vl(g,292,5,16,6,-)
+%bl(0,0,16,6,b_g.bmp)

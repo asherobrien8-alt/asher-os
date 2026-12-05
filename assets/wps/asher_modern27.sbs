@@ -1,0 +1,22 @@
+# Asher OS 2.7 status bar: Modern
+%Fl(2,15-Inter-SemiBold.fnt)
+%Fl(3,13-Inter-SemiBold.fnt)
+%Fl(4,26-InterDisplay-Bold.fnt)
+%X(back.bmp)
+%xl(l,lock.bmp,0,0)
+%Vi(-,14,68,292,166,1)
+%V(22,7,60,18,2)%Vf(000000)
+%al%?cl<%cl:%cM|%cl:%cM>
+%V(156,10,9,11,-)
+%?mh<%xd(l)|>
+%V(248,8,30,16,3)%Vf(000000)
+%ar%bl
+%V(16,32,288,32,4)%Vf(000000)
+%al%?Lt<%Lt|Settings>
+%?bl<%Vd(r)|%Vd(o)|%Vd(g)>
+%Vl(r,284,11,21,9,-)
+%bl(0,0,21,9,b_r.bmp)
+%Vl(o,284,11,21,9,-)
+%bl(0,0,21,9,b_o.bmp)
+%Vl(g,284,11,21,9,-)
+%bl(0,0,21,9,b_g.bmp)

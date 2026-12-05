@@ -1,0 +1,22 @@
+# Asher OS 2.7 status bar: the iPod's own
+%Fl(2,14-Adobe-Helvetica-Bold.fnt)
+%Fl(3,12-Adobe-Helvetica.fnt)
+%X(back.bmp)
+%xl(p,playstate.bmp,0,0,2)
+%xl(l,lock.bmp,0,0)
+%Vi(-,8,32,308,-,1)
+%V(9,9,12,12,-)
+%?mp<|%xd(p,2)|%xd(p,1)|%xd(p,2)|%xd(p,2)>
+%V(26,9,10,12,-)
+%?mh<%xd(l)|>
+%V(60,7,200,18,2)%Vf(ffffff)
+%ac%?Lt<%Lt|Settings>
+%V(236,9,44,14,3)%Vf(c9ccd3)
+%ar%bl%%
+%?bl<%Vd(r)|%Vd(o)|%Vd(g)>
+%Vl(r,289,11,20,8,-)
+%bl(0,0,20,8,b_r.bmp)
+%Vl(o,289,11,20,8,-)
+%bl(0,0,20,8,b_o.bmp)
+%Vl(g,289,11,20,8,-)
+%bl(0,0,20,8,b_g.bmp)

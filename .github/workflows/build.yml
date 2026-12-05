@@ -1,0 +1,64 @@
+name: Build Asher OS
+
+# Run by hand from the Actions tab, or push a tag like v1.0 to also make a Release.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [classic, video, video55, nano3g]
+    name: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential git zip unzip texinfo bison flex \
+            automake autoconf libtool libtool-bin libncurses-dev libmpfr-dev libmpc-dev \
+            libgmp-dev zlib1g-dev libfreetype-dev pkg-config python3 python3-pil python3-numpy wget
+
+      - name: Cache ARM compiler
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/cross
+          key: rbdev-arm-${{ hashFiles('source/tools/rockboxdev.sh') }}
+
+      - name: Build ARM compiler (first run only, about an hour)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: cd source/tools && yes | RBDEV_PREFIX=$HOME/cross RBDEV_TARGET=a ./rockboxdev.sh
+
+      - name: Build
+        run: PATH=$HOME/cross/bin:$PATH ./build.sh ${{ matrix.target }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AsherOS-${{ matrix.target }}
+          path: dist/*.zip
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dl
+      - name: Attach zips to the Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dl/*/*.zip --repo "$GITHUB_REPOSITORY" \
+            --title "Asher OS ${GITHUB_REF_NAME}" --notes "Unzip the one for your iPod onto the iPod. See docs/INSTALL.md." \
+            || gh release upload "${GITHUB_REF_NAME}" dl/*/*.zip --repo "$GITHUB_REPOSITORY" --clobber
