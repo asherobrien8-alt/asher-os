@@ -358,6 +358,17 @@ file_error:;
     return rc;
 }
 
+/* Asher OS: true while any file is open for writing (USB waits for it) */
+bool asher_file_writing(void)
+{
+    for (int fildes = 0; fildes < MAX_OPEN_FILES; fildes++)
+    {
+        if ((open_streams[fildes].stream.flags & (FDO_BUSY|FD_WRITE)) == (FDO_BUSY|FD_WRITE))
+            return true;
+    }
+    return false;
+}
+
 /* actually do the open gruntwork */
 static int open_internal_inner2(const char *path,
                                 struct filestr_desc *file,

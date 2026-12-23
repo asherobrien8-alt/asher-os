@@ -1103,7 +1103,7 @@ static void audio_reset_buffer(void)
         asher_mem_lend();
     }
     audiobuf_handle = core_alloc_maximum(&filebuflen, &ops);
-    for (int tries = 0; audiobuf_handle <= 0 && tries < 30; tries++)
+    for (int tries = 0; audiobuf_handle <= 0 && tries < 300; tries++)
     {
         /* something else holds all of it for a moment: wait and retry */
         sleep(HZ / 10);

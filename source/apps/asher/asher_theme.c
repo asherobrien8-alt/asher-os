@@ -42,11 +42,32 @@ static const char *theme_name[NUM_THEMES] = { "Retro", "Original", "Dark", "Mode
 struct wpdef { const char *name; const char *scene; bool timed; unsigned char themes; };
 static const struct wpdef wps[] = {
     /* name shown in Settings, file name in /.rockbox/asher/wallpaper/, timed?, which looks */
-    { "Sky (Time of Day)",    "sky",        true,  WT_OLD },
-    { "Starfield",            "stars",      false, WT_OLD },
-    { "Rain",                 "rain",       false, WT_OLD },
-    { "Waves",                "waves",      false, WT_MODERN },
-    { "Gradient",             "gradient",   false, WT_MODERN },
+    { "Street (Time of Day)", "street",     true,  WT_OLD },
+    { "Arcade",               "arcade",     false, WT_OLD },
+    { "Pumpkin Witch",        "witch",      false, WT_OLD },
+    { "Rainy Cabin",          "cabin",      false, WT_OLD },
+    { "Snowy Cafe",           "cafe",       false, WT_OLD },
+    { "Bus Stop",             "busstop",    false, WT_OLD },
+    { "Frozen Creek",         "creek",      false, WT_OLD },
+    { "City Sunset",          "citysunset", false, WT_OLD },
+    { "Lantern Alley",        "alley",      false, WT_OLD },
+    { "Dusk Street",          "dusk",       false, WT_OLD },
+    { "Blossom Lane",         "blossom",    false, WT_OLD },
+    { "Cyber Rain Street",    "neonrain",   false, WT_OLD },
+    { "Cyber Biker Alley",    "biker",      false, WT_OLD },
+    { "Cyber Bunny Market",   "bunny",      false, WT_OLD },
+    { "Cyber City Skyline",   "skyline",    false, WT_OLD },
+    { "Night Train",          "train",      false, WT_OLD },
+    { "Ramen Tower",          "ramen",      false, WT_OLD },
+    { "Christmas Toy Shop",   "toyshop",    false, WT_OLD },
+    { "Snowy Cottage",        "cottage",    false, WT_OLD },
+    { "Moonlit Castle",       "castle",     false, WT_OLD },
+    { "Sunset Beach",         "sunbeach",   false, WT_MODERN },
+    { "Cabin in the Woods",   "cabinwoods", false, WT_MODERN },
+    { "Mountain Peak",        "peak",       false, WT_MODERN },
+    { "Planets",              "planets",    false, WT_MODERN },
+    { "Desert Dunes",         "dunes",      false, WT_MODERN },
+    { "Grey Waves",           "greywaves",  false, WT_MODERN },
     { "Moon Night",           "moonnight",  false, WT_MOON },
     { "Off",                  NULL,         false, WT_ALL },
 };
@@ -54,7 +75,7 @@ static const struct wpdef wps[] = {
 
 static int cur_theme = 0, cur_wp = 0;
 static int keep_wp = -1;     /* the old-style wallpaper to go back to */
-#define FIRST_MODERN_WP 3    /* Waves: first Modern wallpaper in wps[] */
+#define FIRST_MODERN_WP 20   /* Sunset Beach: first Modern wallpaper in wps[] */
 
 static bool wp_ok(int i, int theme) { return (wps[i].themes >> theme) & 1; }
 static int wp_index(const char *scene)

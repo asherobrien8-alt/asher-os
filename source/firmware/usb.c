@@ -451,6 +451,10 @@ static void NORETURN_ATTR usb_thread(void)
             queue_wait_w_tmo(&usb_queue, &ev, HZ / 5);
             if (ev.id == SYS_TIMEOUT)
             {
+                extern bool asher_file_writing(void);
+                /* never hand the drive over while a file is being written */
+                if (asher_file_writing())
+                    continue;
                 if ((TIME_AFTER(current_tick, usb_request_tick + 3 * HZ / 2)
 #if (CONFIG_STORAGE & STORAGE_ATA)
                      && TIME_AFTER(current_tick, storage_last_disk_activity() + HZ / 2)

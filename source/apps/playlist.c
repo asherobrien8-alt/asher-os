@@ -1926,7 +1926,15 @@ static int alloc_tempbuf(size_t* buflen)
     }
 
     /* otherwise, try being unreasonable */
-    return core_alloc_maximum(buflen, &buflib_ops_locked);
+    handle = core_alloc_maximum(buflen, &buflib_ops_locked);
+    /* Asher OS: but give back everything past what's needed, so the music
+       buffer isn't starved while the playlist loads */
+    if (handle > 0 && *buflen > PLAYLIST_LOAD_BUFLEN)
+    {
+        if (core_shrink(handle, core_get_data(handle), PLAYLIST_LOAD_BUFLEN))
+            *buflen = PLAYLIST_LOAD_BUFLEN;
+    }
+    return handle;
 }
 
 /*

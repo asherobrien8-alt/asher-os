@@ -500,8 +500,9 @@ void * pcmbuf_request_buffer(int *count)
         /* Boost CPU for pre-buffer */
         trigger_cpu_boost();
 
-        /* If pre-buffered to the watermark, start playback */
-        if (!pcmbuf_data_critical())
+        /* If pre-buffered half a second, start playback (Asher OS: songs
+           start sooner) */
+        if (pcmbuf_unplayed_bytes() >= data_level(2))
             start_audio_playback();
     }
 

@@ -535,3 +535,33 @@ MAKE_MENU(main_menu_, ID2P(LANG_SETTINGS), NULL,
         );
 /*    MAIN MENU                    */
 /***********************************/
+
+/* 2.9.11: the Settings items that can have their own wheel speed */
+static const struct { const struct menu_item_ex *item; const char *name; } asher_parts[] = {
+    { &asher_theme_menu,      "Theme" },
+    { &asher_wallpaper_menu,  "Wallpaper" },
+#ifdef HAVE_BACKLIGHT_BRIGHTNESS
+    { &asher_brightness_item, "Brightness" },
+#endif
+    { &sound_settings,        "Sound" },
+    { &asher_shuffle_item,    "Shuffle" },
+    { &asher_click_item,      "Click Sound" },
+    { &asher_screen_off_menu, "Screen Off Timer" },
+    { &asher_boot_menu,       "Start-Up" },
+#ifdef HAVE_HEADPHONE_DETECTION
+    { &asher_unplug_menu,     "Headphones Unplugged" },
+#endif
+#if CONFIG_RTC
+    { &timedate_item,         "Time & Date" },
+#endif
+    { &asher_usbcheck_item,   "USB Check" },
+    { &info_menu,             "System" },
+};
+int asher_settings_item_count(void) { return ARRAYLEN(asher_parts); }
+const char *asher_settings_item_name(int i) { return asher_parts[i].name; }
+int asher_settings_item_index(const struct menu_item_ex *item)
+{
+    for (int i = 0; i < (int)ARRAYLEN(asher_parts); i++)
+        if (asher_parts[i].item == item) return i;
+    return -1;
+}

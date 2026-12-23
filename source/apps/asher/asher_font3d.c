@@ -126,7 +126,7 @@ void f3d_draw(int which, int x, int y, unsigned rgb, const char *s)
     bool dark = fr * 3 + fg * 6 + fb < 1100;
     const unsigned col[3][3] = {
         { dark ? 255 : 0, dark ? 250 : 0, dark ? 240 : 0 },    /* outline */
-        { 70, 70, 76 },                                  /* grey 3D side */
+        { 26, 166, 160 },                                /* teal 3D side */
         { (rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255 },   /* face */
     };
     for (; *s; s++)
