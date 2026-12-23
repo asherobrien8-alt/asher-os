@@ -17,4 +17,10 @@ stub_unplugged:                  @ replaces "ldr r3, =global_settings"
     ldr     r3, =global_settings
     pop     {r4, lr}
     bx      lr
+    .global stub_home
+stub_home:                       @ replaces "bl asher_home" (root_menu.c)
+    push    {r0, r1, r2, lr}
+    bl      asher_home_opening
+    pop     {r0, r1, r2, lr}
+    b       asher_home
     .ltorg
