@@ -10,6 +10,7 @@ for l in subprocess.run(['arm-elf-eabi-nm', sys.argv[2]], capture_output=True, t
     p = l.split()
     if len(p) == 3: S[p[2]] = int(p[0], 16)
 files, calls = {}, []
+IAP = 0; w_ = struct.unpack_from('<I', fw, 0x6d4d8)[0] & 0xffffff; IAP = 0x6d4d8 + 8 + 4 * (w_ - (1 << 24) if w_ >> 23 else w_)
 class M:
     def __init__(s, hp):
         u = s.u = Uc(UC_ARCH_ARM, UC_MODE_ARM)
@@ -18,9 +19,11 @@ class M:
         u.mem_write(s.id3, b'/x\0'); s.w(s.id3 + 0x160, 180000); s.w(s.id3 + 0x164, 60000)
         s.fd = None
         
+        S['iap_on_track_time_position'] = IAP
+        s.lit = True; s.on_sleep = None
         for n in ('asher_prefs_load asher_toast_hold atoi headphones_inserted rbfs_close rbfs_open rbfs_read rbfs_write setvol memcpy '
                   'sound_settings_apply backlight_on settings_save do_menu asher_batt_save_if_due asher_home audio_current_track audio_status '
-                  'audio_pre_ff_rewind snprintf').split() + [k for k in S if k.startswith('dsp_')]:
+                  'audio_pre_ff_rewind snprintf audio_ff_rewind backlight_update_state is_backlight_on button_queue_post sleep iap_on_track_time_position').split() + [k for k in S if k.startswith('dsp_')]:
             u.hook_add(UC_HOOK_CODE, s.stub, n, S[n], S[n])
         u.hook_add(UC_HOOK_MEM_INVALID, s.bad)
     def bad(s, u, t, a, sz, v, d): print('BAD MEM %x pc %x' % (a, u.reg_read(UC_ARM_REG_PC))); return False
@@ -50,6 +53,11 @@ class M:
             f = s.cs(g(2)); a = [g(3)] + [s.r(u.reg_read(UC_ARM_REG_SP) + 4 * i) & 0xffffffff for i in range(4)]
             a = [s.cs(x) if c == 's' else x for x, c in zip(a, [f[i + 1] for i in range(len(f)) if f[i] == '%'])]
             o = (f % tuple(a)).encode('latin1'); u.mem_write(g(0), o[:g(1) - 1] + b'\0'); ret = len(o)
+        elif n == 'is_backlight_on': ret = int(s.lit)
+        elif n == 'audio_ff_rewind': calls.append((n, g(0)))
+        elif n == 'backlight_update_state': s.lit = True; calls.append((n,))
+        elif n == 'button_queue_post': calls.append((n, g(0)))
+        elif n == 'sleep': s.on_sleep and s.on_sleep(); calls.append((n,)); ret = 0
         else: calls.append((n,))
         u.reg_write(UC_ARM_REG_R0, ret & 0xffffffff); u.reg_write(UC_ARM_REG_PC, u.reg_read(UC_ARM_REG_LR))
     def call(s, a, *args):
@@ -133,4 +141,44 @@ assert m2.r(S['asher_stuck_since']) == 0
 # ---- 6. the Sound menu
 f, sub, d = struct.unpack('<3I', m2.u.mem_read(0xc0574, 12)); it = struct.unpack('<8I', m2.u.mem_read(sub, 32))
 assert f == 0x8010 and it[0] == S['mode_item'] and it[1:] == (0xc07d4, 0xc07c8, 0xc05f4, 0xc05dc, 0xc05c4, 0xc058c, 0xc05a8)
+# ---- 7. the time after a seek: right at once, never back
+m3 = M(False); I = m3.id3; T = S['current_tick']
+KEY = m3.r(struct.unpack_from('<I', fw, 0x6d4e4)[0] + 0x134); STAT = struct.unpack_from('<I', fw, 0x6d4e8)[0]
+m3.id3 = I = STAT; m3.w(I + 0x160, 180000)
+def seek(frm, to):
+    m3.w(I + 0x164, frm); m3.w(T, 9000); m3.u.mem_write(A, b'\1' + b'\0' * 19); m3.w(A + 4, to); calls.clear()
+    m3.call(0x24fe8, A, STOP); assert ('audio_ff_rewind', to) in calls and m3.r(I + 0x164) == to
+def report(e, after):
+    m3.w(T, 9000 + after); m3.call(S['asher_position'], e, 0, KEY); return m3.r(I + 0x164)
+seek(60000, 95000)
+assert [report(60100, 5), report(63000, 60), report(94990, 90), report(95500, 140)] == [95000, 95000, 94990, 95500]
+seek(60000, 20000); assert [report(60100, 5), report(62000, 60), report(20050, 90), report(21000, 190)] == [20000, 20000, 20050, 21000]
+seek(60000, 63000); assert [report(60500, 5), report(62000, 20), report(63100, 50)] == [63000, 63000, 63100]
+seek(60000, 178000); assert report(178100, 60) == 178100 and report(200, 300) == 200     # next song starts
+seek(60000, 95000); assert report(61000, 700) == 61000                                   # never stuck for good
+# the firmware's own callers go through it
+for at, want in ((0x69d58, 'asher_position'), (0x6d514, 'asher_position'), (0x250d4, 'asher_ff'), (0x251a8, 'asher_ff'),
+                 (0x8c8e8, 'asher_wake'), (0x8c978, 'asher_wake'), (0x12e8c, 'asher_lit'), (0x133ec, 'asher_lit'), (0x12e38, 'asher_volume_pct')):
+    w = struct.unpack_from('<I', fw, at)[0]; o = w & 0xffffff; o -= (1 << 24) if o >> 23 else 0
+    assert at + 8 + 4 * o == S[want], hex(at)
+assert fw[0x69d5b] == 0x1b and fw[0x6d517] == 0xea      # still "blne" and "b"
+# ---- 8. waking: the screen draws before the light
+AUI_ON = 0x12e84
+m3.w(S['aui_depth'], 1); m3.lit = False; calls.clear(); n = [0]
+assert m3.call(AUI_ON) == 0
+seen = []
+def draws():
+    n[0] += 1
+    if n[0] == 4: m3.u.mem_write(S['drew'], b'\1'); seen.append(m3.u.mem_read(S['waking'], 1)[0])
+m3.on_sleep = draws; m3.call(S['asher_wake'])
+assert calls[0] == ('button_queue_post', 0) and calls.count(('sleep',)) == 4 and calls[-1] == ('backlight_update_state',) and seen == [1]
+assert m3.call(AUI_ON) == 1 and m3.u.mem_read(S['waking'], 1)[0] == 0
+m3.lit = False; m3.on_sleep = None; calls.clear(); m3.call(S['asher_wake']); assert calls.count(('sleep',)) == 25   # gives up
+calls.clear(); m3.call(S['asher_wake']); assert calls == [('backlight_update_state',)]                              # already lit
+m3.lit = False; m3.w(S['aui_depth'], 0); calls.clear(); m3.call(S['asher_wake']); assert calls == [('backlight_update_state',)]
+# ---- 9. volume: 100% at the limit
+for lim in (6, -3, -8, -30):
+    m3.w(LIM, lim); out = []
+    for v in (lim, lim + 3, (lim - 90) // 2, -90, -95): m3.w(VOL, v); out.append(m3.call(0x12e38))
+    print('limit', lim, 'percent at limit / above / half / lowest:', out); assert out[0] == 100 and out[1] == 100 and 48 <= out[2] <= 51 and out[3] == 0
 print('ALL OK')

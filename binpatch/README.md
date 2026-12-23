@@ -1,4 +1,4 @@
-# binpatch: Asher OS 2.9.15 for the iPod Video
+# binpatch: Asher OS 2.9.16 for the iPod Video
 
 The source for Asher OS 2.9.2 to 2.9.13 was lost, so 2.9.14 and later are
 built on top of the real 2.9.13 firmware instead of from source.
@@ -13,6 +13,11 @@ What it adds:
   screen on so it can be seen.
 - Holding fast-forward or rewind moves smoothly: it starts at about 4 seconds
   of song per second and speeds up to at most 25.
+- After a seek the time and the time bar go straight to the new place. They
+  used to go back to the old one for a moment.
+- When the screen wakes, the current screen draws itself before the light
+  comes on, so the time is right from the start.
+- The volume shows 100% at the volume limit, whatever the limit is.
 
 The iPod can't tell whether a Bluetooth board is switched on or connected.
 "Bluetooth" here means that nothing is in the headphone jack.

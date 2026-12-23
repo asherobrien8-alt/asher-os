@@ -1,4 +1,5 @@
-/* Asher OS 2.9.15 for the iPod Video: wired / Bluetooth sound, seeking.
+/* Asher OS 2.9.16 for the iPod Video: wired / Bluetooth sound, seeking,
+ * the volume percentage and the time shown on screen.
  *
  * The Bluetooth board hangs off the headphone jack's pads, so with Sound Mode
  * on Auto:  headphones plugged in = wired,  headphones out = Bluetooth.
@@ -26,6 +27,7 @@
 #include "button.h"
 #include "backlight.h"
 #include "audio.h"
+#include "sound.h"
 #include "action.h"
 #include "metadata.h"
 #include "dsp_proc_settings.h"
@@ -228,8 +230,10 @@ void asher_home_opening(void) { home_up = true; }
  * start-up, say which mode it's in */
 void asher_batt_save_if_due(void);
 extern int aui_depth;
+static volatile bool waking, drew;
 void asher_tick(void)
 {
+    drew = true;
     if (boot_pop && home_up && aui_depth > 0)
     {
         boot_pop = false;
@@ -269,6 +273,73 @@ void asher_seek(struct amedia *m, int a)
     /* the song stands still while it's held: that isn't "stuck" (long holds
      * used to restart the song) */
     asher_stuck_since = 0;
+}
+
+/* ---- the time on screen never jumps back after a seek ---- */
+/* The player takes a moment to do a seek. Until it has, it goes on reporting
+ * the old position (sometimes for a second), which put the time bar back
+ * where it was. So the new time is shown at once, and for a few seconds
+ * reports that can only be from before the seek are left out. */
+#define SEEK_GUARD (6 * HZ)
+static struct { bool on; long to, from, when; } sg;
+void asher_ff(long to)
+{
+    struct mp3entry *id3 = audio_current_track();
+    if (id3)
+    {
+        sg.on = false;
+        sg.to = to;
+        sg.from = id3->elapsed;
+        sg.when = current_tick;
+        sg.on = to != sg.from;
+        id3->elapsed = to;
+    }
+    audio_ff_rewind(to);
+}
+void audio_pcmbuf_position_callback(unsigned long elapsed, off_t offset, unsigned int key);
+void asher_position(unsigned long elapsed, off_t offset, unsigned int key)
+{
+    if (sg.on)
+    {
+        long e = elapsed, since = current_tick - sg.when;
+        if (since > SEEK_GUARD) sg.on = false;
+        else if (sg.to > sg.from ? (e >= sg.from - 1500 && e < sg.to - 400)
+                                 : e > sg.to + since * (1000 / HZ) + 1500)
+            return;
+    }
+    audio_pcmbuf_position_callback(elapsed, offset, key);
+}
+
+/* ---- waking the screen: draw first, then light up ---- */
+/* The button that wakes the screen isn't passed on, so a screen only noticed
+ * up to two seconds later that it was lit, and showed the time from when it
+ * went dark until then. Now the screen is told, and the light waits (a
+ * quarter of a second at most) until it has drawn itself again. */
+void backlight_update_state(void);
+void asher_wake(void)                  /* in the backlight's thread */
+{
+    if (aui_depth > 0 && !is_backlight_on(true))
+    {
+        drew = false;
+        waking = true;
+        button_queue_post(BUTTON_NONE, 0);
+        for (int i = 0; i < HZ / 4 && !drew; i++) sleep(1);
+    }
+    backlight_update_state();
+    waking = false;
+}
+bool asher_lit(bool ignore_always_off) /* is_backlight_on for our screens */
+{
+    return waking || is_backlight_on(ignore_always_off);
+}
+
+/* ---- volume: 100% is the volume limit, whatever it's set to ---- */
+int asher_volume_pct(void)
+{
+    int mn = sound_min(SOUND_VOLUME), mx = MIN(sound_max(SOUND_VOLUME), global_settings.volume_limit);
+    if (mx <= mn) return 0;
+    int p = (global_status.volume - mn) * 100 / (mx - mn);
+    return p < 0 ? 0 : p > 100 ? 100 : p;
 }
 
 /* ---- Settings > Sound > Sound Mode ---- */

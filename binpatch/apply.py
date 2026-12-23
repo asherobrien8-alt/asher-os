@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make Asher OS 2.9.15 (iPod Video) from the 2.9.13 rockbox.ipod.
+"""Make Asher OS 2.9.16 (iPod Video) from the 2.9.13 rockbox.ipod.
 usage: apply.py <2.9.13 rockbox.ipod> <patch.bin> <patch.elf> <out rockbox.ipod>"""
 import struct, sys, subprocess, hashlib
 src, pbin, pelf, out = sys.argv[1:5]
@@ -28,6 +28,18 @@ bl(0x11f4c, syms['asher_tick'], 0xeb005f2d)        # bl asher_batt_save_if_due (
 struct.pack_into('<2I', b, 0x250e4, 0xe1a00004, 0xe1a01005)   # mov r0, r4 / mov r1, r5
 bl(0x250ec, syms['asher_seek'], word(0x250ec))
 struct.pack_into('<I', b, 0x250f0, 0xea000000 | (((0x2505c - 0x250f8) >> 2) & 0xffffff))
+# seeks: show the new time at once (asher_media's two calls), drop old reports
+bl(0x250d4, syms['asher_ff'], word(0x250d4)); bl(0x251a8, syms['asher_ff'], word(0x251a8))
+def b_keep(at, to):                               # same branch (condition, link), new target
+    w = word(at); assert (w >> 25) & 7 == 5
+    struct.pack_into('<I', b, at, w & 0xff000000 | (((to - (at + 8)) >> 2) & 0xffffff))
+b_keep(0x69d58, syms['asher_position']); b_keep(0x6d514, syms['asher_position'])
+# waking: draw, then light up
+b_keep(0x8c8e8, syms['asher_wake']); b_keep(0x8c978, syms['asher_wake'])
+b_keep(0x12e8c, syms['asher_lit'])                # aui_screen_on
+b_keep(0x133ec, syms['asher_lit'])                # aui_woke
+# aui_volume_pct
+struct.pack_into('<I', b, 0x12e38, 0xea000000 | (((syms['asher_volume_pct'] - 0x12e40) >> 2) & 0xffffff))
 # Settings > Sound: our "Mode" item, then the seven it had
 items = syms['asher_sound_items']
 flags, sub = struct.unpack_from('<2I', b, 0xc0574)
@@ -35,7 +47,7 @@ assert flags == 0x7010
 b[items + 4:items + 32] = bytes(b[sub:sub + 28])
 struct.pack_into('<2I', b, 0xc0574, 0x8010, items)
 n = 0
-for old, new in ((b'Asher OS 2.9.13\0', b'Asher OS 2.9.15\0'), (b'Version 2.9.13\0', b'Version 2.9.15\0')):
+for old, new in ((b'Asher OS 2.9.13\0', b'Asher OS 2.9.16\0'), (b'Version 2.9.13\0', b'Version 2.9.16\0')):
     i = bytes(b).find(old); assert i > 0; b[i:i + len(new)] = new; n += 1
 csum = (5 + sum(b)) & 0xffffffff
 struct.pack_into('>I', d, 0, csum)
