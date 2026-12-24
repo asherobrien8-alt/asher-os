@@ -5,9 +5,9 @@ set -euo pipefail
 cd "$(dirname "$0")"
 CF="$(sed "s#/home/claude/asher-os#$(cd .. && pwd)#g" ../binpatch/cflags.txt) -O2 -Wno-unused-parameter -Wno-missing-field-initializers"
 mkdir -p obj
-for f in ext artists loader themes charge popup; do arm-elf-eabi-gcc $CF -c $f.c -o obj/$f.o; done
+for f in ext artists loader themes charge popup skip; do arm-elf-eabi-gcc $CF -c $f.c -o obj/$f.o; done
 arm-elf-eabi-gcc -mcpu=arm7tdmi -c stubs.S -o obj/stubs.o
-arm-elf-eabi-ld -T ext.ld -o obj/ext.elf obj/ext.o obj/artists.o obj/loader.o obj/themes.o obj/charge.o obj/popup.o obj/stubs.o
+arm-elf-eabi-ld -T ext.ld -o obj/ext.elf obj/ext.o obj/artists.o obj/loader.o obj/themes.o obj/charge.o obj/popup.o obj/skip.o obj/stubs.o
 arm-elf-eabi-objcopy -O binary -j .ext obj/ext.elf obj/ext.raw
 python3 - "${1:-ext.bin}" <<'P'
 import struct, subprocess, sys, zlib

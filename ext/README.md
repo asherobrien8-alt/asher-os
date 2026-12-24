@@ -11,6 +11,7 @@ held while the iPod starts, the iPod runs without it.
 - `themes.c`: Mirage and Nocturne, the Connected screens, the Theme menu.
 - `charge.c`: Settings > Charge Limit, which stops charging at 80 to 95 percent.
 - `popup.c`: system pop-ups; each theme has its own lettering and box.
+- `skip.c`: after a skip the new song (and cover) shows at once and stays.
 - `ext.c`: puts it all in place, plus the "CMF Buds + Rap" EQ preset.
 - `files/`: fonts, colours and status bars the two themes need.
 - `gen.py` makes `gen.h` (icons); `mksyms.py` makes `syms.ld` (addresses).

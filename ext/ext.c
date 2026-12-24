@@ -9,6 +9,7 @@
  *  - loader.c     loading screens
  *  - themes.c     Mirage and Nocturne, the Connected screens, theme menu
  *  - popup.c      system pop-ups, each theme with its own lettering
+ *  - skip.c       the new song shows at once after a skip, and stays
  *  - charge.c     stops charging at a limit
  *  - this file    putting it all in place, EQ presets                     */
 #include "ext.h"
@@ -22,7 +23,7 @@ static unsigned b_to(unsigned at, unsigned to, unsigned op)
 { return op | (((to - (at + 8)) >> 2) & 0xffffff); }
 
 unsigned t_theme[4], t_text[4], t_textw[4], t_fonth[4], t_round[4], t_vgrad[4], t_bar[4], t_bartext[4],
-         t_loading[4], t_ticks[4], t_usbdraw[4], t_usbej[4], t_usbon[4], t_homedraw[4], t_spritec[4], t_present[4], t_maxcur[4], t_bolt[4], t_backdrop[4];
+         t_loading[4], t_ticks[4], t_usbdraw[4], t_usbej[4], t_usbon[4], t_homedraw[4], t_spritec[4], t_present[4], t_maxcur[4], t_bolt[4], t_backdrop[4], t_curtrack[4], t_skip[4];
 void stub_homedraw(void);
 
 static const struct hook hooks[] = {
@@ -49,6 +50,9 @@ static const struct hook hooks[] = {
     { 0x211f8, 0, H_BL, x_np_bg, NULL },
     { 0x15340, 0, H_ENTRY, x_pop_layout, NULL },
     { 0x15908, 0xe92d4ff0, H_ENTRY, x_pop_draw, NULL },
+    { 0x6d644, 0xe92d4010, H_ENTRY, x_current_track, t_curtrack },
+    { 0x6e8fc, 0xe92d4070, H_ENTRY, x_skip, t_skip },
+    { 0x105d4, 0, H_BL, x_cover, NULL },
     { 0x10a24, 0xe92d47f3, H_ENTRY, x_bolt, t_bolt },
     { 0x9bc38, 0, H_ENTRY, x_backdrop, t_backdrop },
     { 0xa1860, 0xe3500063, H_ENTRY, x_maxcurrent, t_maxcur },

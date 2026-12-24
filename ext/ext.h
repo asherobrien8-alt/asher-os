@@ -53,6 +53,8 @@ extern fb_data lcd_fb[];                    /* what's on the screen right now */
 extern int aui_fonts[];                    /* the font each AF_ slot has now */
 extern char pop_text[], pop_line[4][64];   /* the pop-up that's up */
 extern int pop_n, pop_w, pop_h, pop_x, pop_y;
+extern volatile int skip_offset;            /* skips the player hasn't done yet */
+extern int aa_slot;
 extern bool sleep_on, wake_flag;
 extern long quiet_until;
 extern unsigned list_chevron;
@@ -62,6 +64,8 @@ struct eqp { const char *name; int precut; struct { int type, cutoff, q, gain; }
 extern struct eqp eqps[];
 
 int  aui_font(int which);
+int  playback_current_aa_hid(int slot);
+bool tagcache_fill_tags(struct mp3entry *id3, const char *file);
 int  lib_ready_orig(void);
 int  list_run(struct lst *l);
 void songs_get(struct lst *, int, char *, size_t, char *, size_t);
