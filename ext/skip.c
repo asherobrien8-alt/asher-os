@@ -9,7 +9,13 @@
  * The sound: the player lets the old song play on from memory until it has
  * done its chores and is about to start the next one. So the old song fades
  * out (0.03 s) as the skip is made, and the processor runs at full speed
- * until the new one plays. */
+ * until the new one plays.
+ *
+ * And nothing on the way waits for the card, which may be asleep: the next
+ * song is in memory already. Saving the place in the playlist (it looks up
+ * the file's name) is put off until the card is awake anyway; stopping and
+ * switching off save it too, as always. The new song starts with a quarter
+ * second decoded instead of half, and the screen lets it go first. */
 #include "ext.h"
 #include "ext_int.h"
 #include "playlist.h"
@@ -73,6 +79,33 @@ void skip_settle(void)                     /* from the power thread, twice a sec
     if (fast && TIME_AFTER(current_tick, quick + 2 * HZ)) { fast = false; cpu_boost(false); }
 }
 /* in the player's own thread */
+static volatile bool skipping, unsaved;
+bool x_skip_halt(bool stop) { skipping = true; return halt_decoding_track(stop); }
+int x_resume_info(const struct mp3entry *id3)
+{
+    if (skipping && id3) { unsaved = true; return 0; }
+    skipping = false;
+    unsaved = false;
+    return playlist_update_resume_info(id3);
+}
+void x_begin_change(int type, int stat)
+{
+    audio_begin_track_change(type, stat);
+    skipping = false;
+}
+void skip_save(void)                       /* from the screens, when the card is awake */
+{
+    if (!unsaved || TIME_BEFORE(current_tick, quick + 2 * HZ) || !ata_disk_is_active() || usb_exclusive_storage()) return;
+    unsaved = false;
+    struct mp3entry *id3 = now_playing();
+    if (id3 && !skip_offset && (audio_status() & AUDIO_STATUS_PLAY)) playlist_update_resume_info(id3);
+}
+/* how much has to be decoded before a song starts (the caller doubles it): right after a skip, half */
+unsigned int x_enough(void)
+{
+    unsigned int f = mixer_get_frequency();
+    return quick && TIME_BEFORE(current_tick, quick + 2 * HZ) ? f / 2 : f;
+}
 bool x_halt(bool stop)
 {
     if (stop) mark(0);
@@ -92,50 +125,58 @@ void x_play_start(void)
     if (!quiet) mark(4);
 }
 
-/* skipping again before the last skip is done: count from the song it leads to */
-static int from_here(void)
+/* where the last skip leads, as a place in the playlist: no need to look up names */
+static int goal;
+static int to_goal(void)
 {
-    static char p[MAX_PATH + 1];
-    if (on && !there)
-        for (int i = 0; i <= 12; i++)
-        {
-            int j = skip_offset + (i & 1 ? (i + 1) / 2 : -(i / 2));
-            if (playlist_peek(j, p, sizeof(p)) && !strcmp(base(p), base(coming.path))) return j;
-        }
-    return skip_offset;
+    int n = playlist_amount();
+    if (n < 1) return 0;
+    int d = (goal - playlist_get_display_index()) % n;
+    return d > n / 2 ? d - n : d < -(n / 2) ? d + n : d;
+}
+static int from_here(void)                 /* a skip on top of one that isn't done counts from there */
+{
+    if (!on || there) return skip_offset;
+    int d = to_goal();
+    return d >= -20 && d <= 20 ? d : skip_offset;
 }
 void x_skip(int offset)
 {
-    static char to[MAX_PATH + 1];
     int at = from_here(), acc = at + offset, o = offset, had = -1;
     while (o && !playlist_check(acc)) { o += o < 0 ? 1 : -1; acc = at + o; }
-    bool ok = o && (audio_status() & AUDIO_STATUS_PLAY) && playlist_peek(acc, to, sizeof(to));
-    if (ok)
-    {
-        struct mp3entry *id3 = now_playing();
-        if (!on) strlcpy(leaving, id3 ? id3->path : "", sizeof(leaving));
-        had = playback_current_aa_hid(aa_slot);
-    }
-    if (ok)
-    {
-        hush();
-        quick = current_tick;
-        volatile short *t = tm[tn++ & 15];
-        for (int i = 0; i < 5; i++) t[i] = 0;
-        tnew = true;
-    }
-    ORIG(void (*)(int), t_skip)(offset);
-    if (!ok) return;
-    on = false;
+    bool ok = o && (audio_status() & AUDIO_STATUS_PLAY);
+    if (!ok) { ORIG(void (*)(int), t_skip)(offset); return; }
     struct mp3entry *id3 = now_playing();
-    int hid = playback_current_aa_hid(aa_slot);
+    if (!on) strlcpy(leaving, id3 ? id3->path : "", sizeof(leaving));
+    had = playback_current_aa_hid(aa_slot);
+    hush();
+    goal = playlist_get_display_index() + acc;
+    quick = current_tick;
+    volatile short *t = tm[tn++ & 15];
+    for (int i = 0; i < 5; i++) t[i] = 0;
+    tnew = true;
+    ORIG(void (*)(int), t_skip)(offset);
+    on = false;
+    int hid = -1;
+    acc = to_goal();
+    if (skip_offset && skip_offset == acc && (id3 = now_playing()) && id3->path[0])
+    {                                      /* the player tells what's coming (from memory) */
+        copy_mp3entry(&coming, id3);
+        hid = playback_current_aa_hid(aa_slot);
+    }
+    else
+    {
+        static char to[MAX_PATH + 1];
+        if (!playlist_peek(acc, to, sizeof(to))) return;
+        if (!tagcache_fill_tags(&coming, to)) fill_metadata_from_path(&coming, to);
+    }
     cover = hid != had ? hid : -1;
-    if (id3 && !strcmp(base(id3->path), base(to))) copy_mp3entry(&coming, id3);
-    else if (!tagcache_fill_tags(&coming, to)) fill_metadata_from_path(&coming, to);
     coming.elapsed = 0; coming.offset = 0;
     since = current_tick;
     there = false;
     on = true;
+    /* the sound first, then the screen (unless another button is waiting) */
+    while (fast && !t[4] && TIME_BEFORE(current_tick, quick + HZ / 5) && button_queue_empty()) sleep(1);
 }
 struct mp3entry *x_current_track(void)
 {
@@ -152,7 +193,7 @@ struct mp3entry *x_current_track(void)
         return id3;
     }
     there = false;
-    if (!skip_offset && id3->path[0] && strcmp(id3->path, leaving))
+    if (!skip_offset && id3->path[0] && TIME_AFTER(current_tick, since + HZ) && strcmp(id3->path, leaving))
     {                                      /* somewhere else altogether (a broken file was passed over)? */
         static char p[MAX_PATH + 1];
         if (playlist_peek(0, p, sizeof(p)) && strcmp(base(p), base(coming.path)) && !strcmp(base(p), base(id3->path))) { on = false; return id3; }

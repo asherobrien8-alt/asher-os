@@ -98,6 +98,7 @@ void x_present(void)                       /* a screen is being shown */
     if (!in_stats) opening = false;
     fresh = true;
     ORIG(void (*)(void), t_present)();
+    skip_save();
 }
 
 void x_loading_draw(int which, const char *text, const char *sub, long start, bool once)

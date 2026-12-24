@@ -65,6 +65,9 @@ extern struct eqp eqps[];
 
 int  aui_font(int which);
 void pcmbuf_update_volume(void);
+bool halt_decoding_track(bool stop);
+void audio_begin_track_change(int type, int stat);
+bool ata_disk_is_active(void);
 int  playback_current_aa_hid(int slot);
 bool tagcache_fill_tags(struct mp3entry *id3, const char *file);
 int  lib_ready_orig(void);
