@@ -15,4 +15,4 @@ held while the iPod starts, the iPod runs without it.
 - `gen.py` makes `gen.h` (icons); `mksyms.py` makes `syms.ld` (addresses).
 - `make.sh` builds `ext.bin`. `emulator/` is for testing.
 
-Fonts: Oxanium and Nunito Sans, all under the SIL Open Font License.
+Fonts: Figtree and Nunito Sans, all under the SIL Open Font License.

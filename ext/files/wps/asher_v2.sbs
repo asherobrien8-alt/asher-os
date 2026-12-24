@@ -1,6 +1,6 @@
 # Asher OS status bar: Retro V2
-%Fl(2,16-Oxanium-SemiBold.fnt)
-%Fl(4,18-Oxanium-Bold.fnt)
+%Fl(2,14-Figtree-SemiBold.fnt)
+%Fl(4,16-Figtree-Bold.fnt)
 %X(back.bmp)
 %xl(p,playstate.bmp,0,0,2)
 %xl(o,batt.bmp,0,0)

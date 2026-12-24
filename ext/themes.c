@@ -1,4 +1,4 @@
-/* Retro V2 (green glass, like an early 2000s console menu) and Nocturne (after the Nocturne app), the
+/* Retro V2 (the wallpaper with smoked glass and white on top) and Nocturne (after the Nocturne app), the
  * Connected screens, and the Theme menu.
  * Both are Retro as far as the firmware knows (asher_layout 0); everything
  * that looks different comes from here. Colours never carry meaning on
@@ -10,17 +10,17 @@
 const short *const sin_tab = sin_t;
 int xt_sel;
 
-#define LIME 0xa8f02a                      /* Retro V2: lights and picked things */
-#define LEAF 0x4f9a10
-#define PALE 0xeefbdc
-#define MOSS 0xa3bb92
-#define INK  0x061003
+#define ICE  0x9cc0ff                      /* Retro V2: bars and marks */
+#define SNOW 0xf5f6fb                      /* picked things */
+#define MIST 0xb4b9c8
+#define INK  0x0d0e14
+#define SMOKE 0x0c0d13
 #define EMB  0xff9e5c
 #define CRM  0xfff2e6
 #define DIM  0xb39a8a
 
 static const struct aui_theme th[2] = {
-    { false, true,  0x070d05, 0x0a1407, 0xf6faf2, MOSS, LIME, 0xb8f53c, LEAF, 0xffffff, 0x101c0b, 0x2c4020, false },
+    { false, true,  0x0d0e14, 0x12131b, 0xf5f6fb, MIST, ICE, 0x69718a, 0x50576e, 0xffffff, 0x1a1c26, 0x3a3e4c, false },
     { false, false, 0x0e0806, 0x0a0504, CRM, DIM, EMB, 0xffb27a, 0xe8743a, CRM, 0x1f130f, 0x3a2820, false },
 };
 const struct aui_theme *x_theme(void)
@@ -119,24 +119,6 @@ static void shade(int y0, int y1, int k0, int k1)
         }
     }
 }
-/* the green light behind a picked thing */
-static void lamp(int cx, int cy, int r, int glow_r)
-{
-    int g2 = glow_r * glow_r, r2 = r * r;
-    for (int y = MAX(0, cy - glow_r); y < MIN(LCD_HEIGHT, cy + glow_r); y++)
-        for (int x = MAX(0, cx - glow_r); x < MIN(LCD_WIDTH, cx + glow_r); x++)
-        {
-            int dx = x - cx, dy = y - cy, d = dx * dx + dy * dy;
-            fb_data *p = &aui_fb[y * LCD_WIDTH + x];
-            if (d >= g2) continue;
-            int a = (g2 - d) * 256 / g2;
-            blend(p, LIME, a * a >> 9);
-            if (d >= r2 + 2 * r) continue;
-            int in = MIN(256, (r2 + 2 * r - d) * 128 / r);
-            int hx = dx + r / 3, hy = dy + r / 2, h = hx * hx + hy * hy;    /* lit from above */
-            blend(p, mix(0xdcff8a, 0x5fae12, MIN(256, h * 180 / r2)), MIN(256, in));
-        }
-}
 static void o_round(int x, int y, int w, int h, int r, unsigned top, unsigned bot)
 { ORIG(void (*)(int, int, int, int, int, unsigned, unsigned), t_round)(x, y, w, h, r, top, bot); }
 
@@ -145,15 +127,13 @@ static fb_data backdrop[LCD_WIDTH * LCD_HEIGHT];
 static unsigned glow = EMB, made_glow;
 static int made;                           /* 1 + the theme the backdrop is for */
 
-static void make_v2(void)                  /* near black, a green light rising from the corner */
+static void make_v2(void)                  /* until there's a wallpaper: charcoal, a little light from above */
 {
     for (int y = 0; y < LCD_HEIGHT; y++)
         for (int x = 0; x < LCD_WIDTH; x++)
         {
-            int r = 5, g = 9 - y / 60, b = 5, dx = x - 300, dy = y - 250, d = 96000 - (dx * dx + dy * dy);
-            if (d > 0) { d = d / 96 * (d / 96) >> 10; r += d * 26 >> 10; g += d * 66 >> 10; b += d * 6 >> 10; }
-            dx = x - 20; dy = y + 40; d = 52000 - (dx * dx + dy * dy);
-            if (d > 0) { d = d / 52 * (d / 52) >> 10; r += d * 10 >> 10; g += d * 28 >> 10; b += d * 8 >> 10; }
+            int r = 13, g = 14, b = 20, dx = x - 230, dy = y + 30, d = 90000 - (dx * dx + dy * dy);
+            if (d > 0) { d = d / 90 * (d / 90) >> 10; r += d * 24 >> 10; g += d * 28 >> 10; b += d * 46 >> 10; }
             backdrop[y * LCD_WIDTH + x] = dith(r, g, b, x, y);
         }
 }
@@ -180,7 +160,7 @@ static void frost(void)
                 }
             r = r / 2; g = g / 4; b = b / 2;                       /* 0..248 */
             int l = (r * 2 + g * 5 + b) >> 3, most = l > 110 ? 110 * 256 / l : 256;   /* bright ones are held back */
-            c[j][i][0] = 4 + (r * 100 >> 8) * most / 256; c[j][i][1] = 9 + (g * 108 >> 8) * most / 256; c[j][i][2] = 4 + (b * 96 >> 8) * most / 256;
+            c[j][i][0] = 9 + (r * 100 >> 8) * most / 256; c[j][i][1] = 9 + (g * 100 >> 8) * most / 256; c[j][i][2] = 13 + (b * 100 >> 8) * most / 256;
         }
     for (int y = 0; y < LCD_HEIGHT; y++)
     {
@@ -283,13 +263,21 @@ static unsigned warm(unsigned c)
     int l = (r * 2 + g * 3 + b * 2) / 7;
     return ((unsigned)MIN(255, l * 5 / 4 + 4) << 16) | ((unsigned)(l * 3 / 4) << 8) | (l * 5 / 8);
 }
+/* and in Retro V2 they turn to smoke */
+static unsigned smoke(unsigned c)
+{
+    int r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
+    if (b < r + 12 || b < g || b > 0x68) return c;
+    int l = (r * 2 + g * 3 + b * 2) / 7;
+    return ((unsigned)l << 16) | ((unsigned)(l + 1) << 8) | (l + 8);
+}
 void x_round(int x, int y, int w, int h, int r, unsigned top, unsigned bot)
 {
     if (XT && x == 6 && r == 9 && h > 24)                   /* the picked row of a list */
     {
         if (XT == XT_V2)
         {
-            glass(x, y, w, h, 12, 40, LEAF, LIME);
+            glass(x, y, w, h, 12, 96, 0x79819b, 0xffffff);
         }
         else
         {
@@ -299,6 +287,7 @@ void x_round(int x, int y, int w, int h, int r, unsigned top, unsigned bot)
         return;
     }
     if (XT == XT_NOC) { top = warm(top); bot = warm(bot); }
+    if (XT == XT_V2) { top = smoke(top); bot = smoke(bot); }
     o_round(x, y, w, h, r, top, bot);
 }
 /* the 3D letters are Retro's: V2 gets a big plain one, Nocturne its own bold */
@@ -334,7 +323,7 @@ bool x_sprite_c(int id, int cx, int cy)
 {
     if (XT && id == SPR_NOTE)
     {
-        if (XT == XT_V2) mask_draw(ic_music, 34, 34, cx - 17, cy - 17, LIME, 230, 1);
+        if (XT == XT_V2) mask_draw(ic_music, 34, 34, cx - 17, cy - 17, MIST, 256, 1);
         else mask_draw(ic_moon, 96, 96, cx - 48, cy - 48, EMB, 150, 1);
         return true;
     }
@@ -370,15 +359,15 @@ void x_topbar(void)
     if (XT == XT_V2)
     {
         shade(0, 34, 10, 32);
-        o_round(280, 8, 31, 13, 5, 0x9fb094, 0x9fb094);
-        o_round(281, 9, 29, 11, 4, 0x0a1207, 0x0a1207);
-        aui_fill(312, 12, 2, 5, 0x9fb094);
-        if (bat >= 0) { int f = MAX(4, bat * 27 / 100); o_round(282, 10, f, 9, 3, bat <= 20 ? 0xffffff : 0xc4ff4e, bat <= 20 ? 0xffffff : 0x6fc018); }
+        o_round(280, 8, 31, 13, 5, 0x9a9fae, 0x9a9fae);
+        o_round(281, 9, 29, 11, 4, 0x14151c, 0x14151c);
+        aui_fill(312, 12, 2, 5, 0x9a9fae);
+        if (bat >= 0) { int f = MAX(4, bat * 27 / 100); o_round(282, 10, f, 9, 3, bat <= 20 ? 0xffd36a : SNOW, bat <= 20 ? 0xffd36a : SNOW); }
         if (ch) bolt(292, 10);
         int x = 228;
-        if (st) { glyph_play(x, 9, st == 1, LIME); x -= 15; }
-        if (lock) { glyph_lock(x, 9, LIME, INK); x -= 15; }
-        if (sleep_on) corner_mark(x - 2, 8, LIME);
+        if (st) { glyph_play(x, 9, st == 1, SNOW); x -= 15; }
+        if (lock) { glyph_lock(x, 9, SNOW, INK); x -= 15; }
+        if (sleep_on) corner_mark(x - 2, 8, SNOW);
         return;
     }
     o_round(287, 9, 24, 12, 4, 0x6e5a4e, 0x6e5a4e);
@@ -435,12 +424,12 @@ static void home_v2(int sel)               /* the wallpaper gets the screen; eve
     frost();
     aui_topbar();
     shade(100, 150, 32, 13); shade(150, LCD_HEIGHT, 13, 9);
-    glass(10, 176, 300, 54, 27, 170, 0x0c1a06, 0x9cc46a);
+    glass(10, 174, 300, 56, 20, 136, SMOKE, 0xc9cede);
     for (int i = 0; i < 4; i++)
     {
-        int cx = 49 + i * 74, cy = 203;
-        if (i == sel) lamp(cx, cy, 25, 44);
-        mask_draw(ic[i], 34, 34, cx - 17, cy - 17, i == sel ? INK : PALE, i == sel ? 256 : 225, 1);
+        int cx = 49 + i * 74, cy = 202;
+        if (i == sel) o_round(cx - 32, cy - 23, 64, 46, 15, 0xffffff, 0xe3e7f1);
+        mask_draw(ic[i], 34, 34, cx - 17, cy - 17, i == sel ? INK : SNOW, i == sel ? 256 : 215, 1);
     }
     char sub[72];
     int ar, al, ns = lib_songs(&ar, &al);
@@ -453,8 +442,8 @@ static void home_v2(int sel)               /* the wallpaper gets the screen; eve
     else strlcpy(sub, on ? aui_song_title(id3) : "Nothing playing", sizeof(sub));
     aui_present();
     aui_text(AF_TITLE, 18, 124, 0xffffff, items[sel], 284, 0);
-    if (sel == 3 && on) aui_marquee(AF_SMALL, 18, 151, 0xe6f3da, sub, 280);
-    else aui_text(AF_SMALL, 18, 151, 0xe6f3da, sub, 280, 0);
+    if (sel == 3 && on) aui_marquee(AF_SMALL, 18, 151, 0xe4e7f0, sub, 280);
+    else aui_text(AF_SMALL, 18, 151, 0xe4e7f0, sub, 280, 0);
     aui_topbar_text("");
     aui_update();
 }
@@ -523,13 +512,13 @@ void x_np_bg(fb_data *dst, const fb_data *src, size_t n)
     if (!XT) { memcpy(dst, src, n); return; }
     if (XT == XT_V2)
     {
-        for (int y = 0; y < LCD_HEIGHT; y++)               /* the cover's colours, dark, with green light from below */
+        for (int y = 0; y < LCD_HEIGHT; y++)               /* the cover's colours, dark */
         {
             int keep = 130 - y * 40 / LCD_HEIGHT;
             for (int x = 0; x < LCD_WIDTH; x++)
             {
                 unsigned d = src[y * LCD_WIDTH + x];
-                dst[y * LCD_WIDTH + x] = dith(((d >> 11) << 3) * keep / 256 + 3 + y / 24, (((d >> 5) & 63) << 2) * keep / 256 + 6 + y / 9, ((d & 31) << 3) * keep / 256 + 3, x, y);
+                dst[y * LCD_WIDTH + x] = dith(((d >> 11) << 3) * keep / 256 + 9, (((d >> 5) & 63) << 2) * keep / 256 + 9, ((d & 31) << 3) * keep / 256 + 13, x, y);
             }
         }
         return;
@@ -589,16 +578,16 @@ void x_stats(void *media)
         const short *q = box[i];
         if (v2)
         {
-            glass(q[0], q[1], q[2], q[3], 14, 130, 0x0c1a06, 0x9cc46a);
+            glass(q[0], q[1], q[2], q[3], 14, 136, SMOKE, 0xc9cede);
         }
         else o_round(q[0], q[1], q[2], q[3], 12, 0x2c1a13, 0x1e120d);
     }
-    unsigned hi = v2 ? LIME : EMB, lo = v2 ? 0xb9cfa8 : DIM, tx = v2 ? 0xffffff : CRM, tr = v2 ? 0x2c4020 : 0x4a362c;
+    unsigned hi = v2 ? ICE : EMB, lo = v2 ? MIST : DIM, tx = v2 ? 0xffffff : CRM, tr = v2 ? 0x3a3e4c : 0x4a362c;
     { o_round(20, 104, 124, 6, 3, tr, tr); if (bat > 2) o_round(20, 104, bat * 124 / 100, 6, 3, hi, hi); }
     /* storage */
     int used = size ? (int)((unsigned long long)(size - fr) * 128 / size) : 0;
     { o_round(176, 104, 124, 6, 3, tr, tr); if (used > 2) o_round(176, 104, used * 124 / 128, 6, 3, hi, hi); }
-    moon_now(290, 209, 13, ph, v2 ? PALE : CRM, v2 ? 0x2c4020 : 0x3a281f);
+    moon_now(290, 209, 13, ph, v2 ? SNOW : CRM, v2 ? 0x3a3e4c : 0x3a281f);
     if (on)
     {
         long len = id3->length ? (long)id3->length : 1, el = MIN(np_elapsed(id3), len);
@@ -643,7 +632,7 @@ struct usb_look { unsigned line, dim, c1, c2, text, sub; };
 static void usb_look(struct usb_look *k)
 {
     static const struct usb_look v1 = { 0xe9ecff, 0x262a55, 0x7b5cff, 0x2fb4ff, 0xffffff, 0xaab0da },
-        v2 = { PALE, 0x2c4020, LEAF, 0xc8ff4a, 0xffffff, 0xb9cfa8 },
+        v2 = { SNOW, 0x3a3e4c, 0x6f9bf0, 0xd6e4ff, 0xffffff, MIST },
         noc = { CRM, 0x43291e, EMB, 0xffd9b8, CRM, DIM };
     *k = XT == XT_V2 ? v2 : XT == XT_NOC ? noc : v1;
 }
@@ -668,7 +657,7 @@ static void usb_stream(const struct usb_look *k, long t)
                 int xx = v > 0 ? x + i : x - i;
                 if (xx < 98 || xx > 207) continue;
                 int f = 256 - i * 220 / len;
-                aui_fill(xx, y, 1, 4, i < 2 ? k->line : mix(XT == XT_NOC ? 0x1a0f0a : XT == XT_V2 ? 0x0a1407 : 0x0c0d22, mix(k->c1, k->c2, (xx - 98) * 256 / 110), f));
+                aui_fill(xx, y, 1, 4, i < 2 ? k->line : mix(XT == XT_NOC ? 0x1a0f0a : XT == XT_V2 ? 0x12131b : 0x0c0d22, mix(k->c1, k->c2, (xx - 98) * 256 / 110), f));
             }
         }
     }
@@ -743,7 +732,7 @@ void x_usbs_eject(bool full, int pct)
 #define SAVE "/.rockbox/asher/theme2.txt"
 static const char *o_font[7], *o_file, *o_name;
 static const char *const n_font[2][7] = {
-    { "23-Oxanium-Bold", "18-Oxanium-Bold", "16-Oxanium-SemiBold", "15-Oxanium-Medium", "20-Asher-Retro", "10-Asher-Retro", "32-Oxanium-Bold" },
+    { "20-Figtree-Bold", "16-Figtree-Bold", "14-Figtree-SemiBold", "13-Figtree-Medium", "20-Asher-Retro", "10-Asher-Retro", "29-Figtree-Bold" },
     { "20-NunitoSans-Bold", "16-NunitoSans-Bold", "14-NunitoSans-Bold", "13-NunitoSans-SemiBold", "20-Asher-Retro", "10-Asher-Retro", "46-NunitoSans-Light" } };
 static const char *const n_file[2] = { "retrov2", "nocturne" }, *const n_name[2] = { "Retro V2", "Nocturne" };
 
@@ -763,7 +752,7 @@ static void use(int n)
     theme_names[0] = n ? n_name[n - 1] : o_name;
     static unsigned chev;                  /* the grey of a list's > marks */
     if (!chev) chev = list_chevron;
-    list_chevron = n == XT_V2 ? 0x7f9a6c : n == XT_NOC ? 0x8a6f60 : chev;
+    list_chevron = n == XT_V2 ? 0x868b9a : n == XT_NOC ? 0x8a6f60 : chev;
     xfonts[0x98 / 4] = -1;                 /* the fonts have to be looked at again */
 }
 static int pick(int v)

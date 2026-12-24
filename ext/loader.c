@@ -17,7 +17,7 @@
 struct look { unsigned bg, c1, c2; };      /* shadow, tail, head */
 static void look_now(struct look *k)
 {
-    static const struct look v1 = { 0x05060f, 0x7b5cff, 0x4fc8ff }, v2 = { 0x030602, 0x4f9a10, 0xc8ff4a },
+    static const struct look v1 = { 0x05060f, 0x7b5cff, 0x4fc8ff }, v2 = { 0x08090e, 0x6f9bf0, 0xffffff },
         noc = { 0x0e0704, 0xc8602c, 0xffe2c8 }, orig = { 0xffffff, 0x1b67d4, 0x0b4fb4 }, dark = { 0x08090c, 0x3a78c8, 0xffffff },
         modern = { 0xffffff, 0xff7d90, 0xfa2346 }, moon = { 0x17122b, 0x8a82a6, 0xece4cf };
     static const struct look *const by_style[] = { &v1, &orig, &dark, &modern, &moon };
