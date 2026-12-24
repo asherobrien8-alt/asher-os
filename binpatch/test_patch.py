@@ -122,6 +122,24 @@ m2 = M(False); m2.u.mem_write(GS, live[0]); m2.w(VOL, live[1]); m2.call(S['asher
 assert m2.r(B) == 25 and m2.r(VOL) == -14
 m2.hp = True; m2.call(S['stub_plugged']); assert m2.r(B) == -33
 m2.call(S['asher_audio_init']); assert m2.r(B) == -33              # theme change: no reset
+# ---- 4b. hold Menu > Listening: by hand until the plug changes
+magic, get, swap = struct.unpack('<3I', m2.u.mem_read(0x5d00, 12)); assert magic == 0x314e534c
+def boot_again(m, hp):
+    live = bytes(m.u.mem_read(GS, 0x7ec)), m.r(VOL); n = M(hp); n.u.mem_write(GS, live[0]); n.w(VOL, live[1]); n.call(S['asher_audio_init']); return n
+W, T_ = -33, 25                                                    # wired / Bluetooth balance
+m2.hp = False; m2.call(S['stub_unplugged']); assert m2.r(B) == T_
+m2.call(swap); assert m2.r(B) == W and m2.call(get) == 1; print('dock, picked by hand:', text(m2, 0))
+m2.call(S['stub_unplugged']); assert m2.r(B) == W                  # an event without a change
+n = boot_again(m2, False); assert n.r(B) == W                      # kept after a restart
+n.call(swap); assert n.r(B) == T_; n.call(swap); assert n.r(B) == W
+q = boot_again(n, True); assert q.r(B) == W; q.hp = False; q.call(S['stub_unplugged']); assert q.r(B) == T_   # plugged in while off: Auto again
+m2 = boot_again(q, False); m2.call(swap)
+m2.hp = True; m2.call(S['stub_plugged']); assert m2.r(B) == W and m2.r(S['st'] + 8) == 0       # Auto again
+m2.hp = False; m2.call(S['stub_unplugged']); assert m2.r(B) == T_
+m2.hp = True; m2.call(S['stub_plugged']); m2.call(swap); assert m2.r(B) == T_                  # Bluetooth with a plug in
+m2.hp = False; m2.call(S['stub_unplugged']); assert m2.r(B) == T_ and m2.r(S['st'] + 8) == 0
+m2.call(S['pref_pick'], 1); m2.call(swap); assert m2.r(S['st'] + 8) == 2 and m2.r(B) == T_     # Always Wired -> Always Bluetooth
+m2.call(S['pref_pick'], 0); m2.hp = True; m2.call(S['stub_plugged']); assert m2.r(B) == W
 # ---- 5. seeking, through the firmware's own asher_media()
 A = 0x1f70000; SEEKBACK, SEEKFWD, STOP = 0x14, 0x15, 0x16
 def hold(act, secs, every):

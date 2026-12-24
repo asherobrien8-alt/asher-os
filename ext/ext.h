@@ -64,6 +64,20 @@ extern const struct menu_item_ex *eq_menu_sub[], *theme_menu_sub[], *settings_su
 struct eqp { const char *name; int precut; struct { int type, cutoff, q, gain; } b[10]; };
 extern struct eqp eqps[];
 
+void sm_card(int x, int y, int w, int h, unsigned *fg, unsigned *sub);
+void sm_sel(int y);
+void sm_title(int y, const char *s);
+void sm_snap_take(void);
+void sm_snap_draw(void);
+void sm_snap_free(void);
+unsigned q_seltext(void);
+void asher_shuffle_set(bool on);
+void asher_shuffle_playlists(void);
+void asher_prefs_save(void);
+void audio_boost_codec(int fill);          /* pcmbuf.c: 0 = decoding goes before everything */
+bool track_list_user_current(int offset, int *info);
+int  codec_load(int hid, int spec);
+void audio_queue_post(long id, intptr_t data);
 int  aui_font(int which);
 void pcmbuf_update_volume(void);
 int  _battery_voltage(void);

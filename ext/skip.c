@@ -15,7 +15,10 @@
  * song is in memory already. Saving the place in the playlist (it looks up
  * the file's name) is put off until the card is awake anyway; stopping and
  * switching off save it too, as always. The new song starts with a quarter
- * second decoded instead of half, and the screen lets it go first. */
+ * second decoded or less instead of half, and the screen lets it go first.
+ *
+ * 2.10.9: decoding the new song goes before everything else until there's
+ * sound, and getting later songs ready waits (x_wait). */
 #include "ext.h"
 #include "ext_int.h"
 #include "playlist.h"
@@ -35,7 +38,8 @@ static volatile bool quiet, fast;
 static volatile long quick;                /* when the last skip was made */
 
 /* how long each step of a skip took, for looking into: skiptime.txt */
-static volatile short tm[16][5];
+#define MARKS 7                            /* the last two: codec loaded, getting a later song ready was put off */
+static volatile short tm[16][MARKS];
 static volatile int tn;
 static volatile bool tnew;
 static void mark(int i)
@@ -50,13 +54,13 @@ void skip_log(void)                        /* from the main screen */
     tnew = false;
     int fd = open("/.rockbox/asher/skiptime.txt", O_WRONLY | O_CREAT | O_TRUNC, 0666);
     if (fd < 0) return;
-    char b[120];
-    strlcpy(b, "1/100 s after the button: begun, codec stopped, old sound cut, codec started, new sound\n", sizeof(b));
+    char b[140];
+    strlcpy(b, "1/100 s after the button: begun, codec stopped, old sound cut, codec started, new sound; codec loaded, song put off\n", sizeof(b));
     write(fd, b, strlen(b));
     for (int i = MAX(0, tn - 16); i < tn; i++)
     {
         volatile short *t = tm[i & 15];
-        snprintf(b, sizeof(b), "%d %d %d %d %d\n", t[0], t[1], t[2], t[3], t[4]);
+        snprintf(b, sizeof(b), "%d %d %d %d %d; %d %d\n", t[0], t[1], t[2], t[3], t[4], t[5], t[6]);
         write(fd, b, strlen(b));
     }
     close(fd);
@@ -97,6 +101,7 @@ void skip_save(void)                       /* from the screens, when the card is
 {
     if (!unsaved || TIME_BEFORE(current_tick, quick + 2 * HZ) || !ata_disk_is_active() || usb_exclusive_storage()) return;
     unsaved = false;
+    skip_log();
     struct mp3entry *id3 = now_playing();
     if (id3 && !skip_offset && (audio_status() & AUDIO_STATUS_PLAY)) playlist_update_resume_info(id3);
 }
@@ -104,7 +109,7 @@ void skip_save(void)                       /* from the screens, when the card is
 unsigned int x_enough(void)
 {
     unsigned int f = mixer_get_frequency();
-    return quick && TIME_BEFORE(current_tick, quick + 2 * HZ) ? f / 2 : f;
+    return quick && TIME_BEFORE(current_tick, quick + 2 * HZ) ? f / 3 : f;
 }
 bool x_halt(bool stop)
 {
@@ -118,7 +123,43 @@ void x_play_stop(void)                     /* the old song is thrown away: sound
     ORIG(void (*)(void), t_playstop)();
     if (quiet && !skip_offset) { mark(2); quiet = false; pcmbuf_update_volume(); }
 }
-void x_codec_go(void) { mark(3); ORIG(void (*)(void), t_codecgo)(); }
+static bool lately(int ticks) { return quick && TIME_BEFORE(current_tick, quick + ticks); }
+void x_codec_go(void)
+{
+    mark(3);
+    if (lately(3 * HZ)) audio_boost_codec(0);   /* it goes back down by itself as the sound memory fills */
+    ORIG(void (*)(void), t_codecgo)();
+}
+int x_codec_load(int hid, int spec) { int r = ORIG(int (*)(int, int), t_codecload)(hid, spec); mark(5); return r; }
+
+/* The player gets later songs ready in the same thread that does the skips,
+ * and shrinking a cover takes long. So that waits: for a skip that was just
+ * made, and until the new song has played for a moment. Not when the song
+ * that's needed is the one being got ready. */
+#define FINISH_LOAD 12                     /* Q_AUDIO_FINISH_LOAD_TRACK */
+static bool loaded(int n)                  /* is the song n places on all set in memory? */
+{
+    int info[9];                           /* struct track_info; [8] is the sound itself */
+    return track_list_user_current(n, info) && info[8] > 0;
+}
+static bool put_off(void)
+{
+    if (skip_offset) return lately(3 * HZ) && loaded(skip_offset);
+    return lately(3 * HZ / 2) && tm[(tn - 1) & 15][3] && loaded(1);
+}
+static bool later(struct event_queue *q, struct queue_event *ev)
+{
+    if (ev->id != FINISH_LOAD) return false;
+    while (put_off())
+    {
+        mark(6);
+        if (!queue_empty(q)) { audio_queue_post(ev->id, ev->data); return true; }   /* something else first */
+        sleep(1);
+    }
+    return false;
+}
+void x_wait(struct event_queue *q, struct queue_event *ev) { do queue_wait(q, ev); while (later(q, ev)); }
+void x_wait_tmo(struct event_queue *q, struct queue_event *ev, int ticks) { do queue_wait_w_tmo(q, ev, ticks); while (later(q, ev)); }
 void x_play_start(void)
 {
     ORIG(void (*)(void), t_playstart)();
@@ -153,7 +194,7 @@ void x_skip(int offset)
     goal = playlist_get_display_index() + acc;
     quick = current_tick;
     volatile short *t = tm[tn++ & 15];
-    for (int i = 0; i < 5; i++) t[i] = 0;
+    for (int i = 0; i < MARKS; i++) t[i] = 0;
     tnew = true;
     ORIG(void (*)(int), t_skip)(offset);
     on = false;

@@ -44,7 +44,8 @@
 #define EQ_INTS    ((int)(sizeof(global_settings.eq_band_settings) / (sizeof(int))))
 
 enum { MODE_BT, MODE_WIRED };
-enum { PREF_AUTO, PREF_WIRED, PREF_BT };
+enum { PREF_AUTO, PREF_WIRED, PREF_BT,
+       PREF_HAND };       /* 3-6: picked by hand, until the plug changes: 3 + mode * 2 + plugged in */
 
 static struct {
     int magic, n, pref, mode;
@@ -139,6 +140,13 @@ static void save(void)
 
 static int wanted(void)
 {
+    if (st.pref >= PREF_HAND)
+    {
+        /* works after a restart too: a plug moved while it was off counts */
+        int k = st.pref - PREF_HAND;
+        if ((k & 1) == !!headphones_inserted()) return k >> 1;
+        st.pref = PREF_AUTO;
+    }
     if (st.pref == PREF_WIRED) return MODE_WIRED;
     if (st.pref == PREF_BT) return MODE_BT;
     return headphones_inserted() ? MODE_WIRED : MODE_BT;
@@ -168,7 +176,10 @@ static bool set_mode(int m)
 void asher_hp_change(int inserted)
 {
     (void)inserted;
-    if (ready && set_mode(wanted())) popup();
+    if (!ready) return;
+    int pref = st.pref;
+    if (set_mode(wanted())) popup();
+    else if (pref != st.pref) save();
 }
 
 static int num_after(const char *s, char key, int def)
@@ -189,7 +200,7 @@ void asher_audio_init(void)
     int fd = open(SOUND_FILE, O_RDONLY), got = 0;
     if (fd >= 0) { got = read(fd, &st, sizeof(st)); close(fd); }
     if (got == (int)sizeof(st) && st.magic == MAGIC
-        && (unsigned)st.mode <= MODE_WIRED && (unsigned)st.pref <= PREF_BT)
+        && (unsigned)st.mode <= MODE_WIRED && (unsigned)st.pref < PREF_HAND + 4)
     {
         /* the player's own settings are the ones of the mode that was on
          * when it was switched off */
@@ -344,7 +355,7 @@ int asher_volume_pct(void)
 
 /* ---- Settings > Sound > Sound Mode ---- */
 static const char *const pref_name[3] = { "Auto", "Wired", "Bluetooth" };
-static int pref_get(void) { return st.pref; }
+static int pref_get(void) { return st.pref >= PREF_HAND ? PREF_AUTO : st.pref; }
 static int pref_pick(void *p)
 {
     st.pref = (int)(intptr_t)p;
@@ -359,7 +370,7 @@ MAKE_MENU(mode_menu, "Sound Mode", NULL, Icon_NOICON, &sm0, &sm1, &sm2);
 
 static int mode_open(void)
 {
-    int sel = st.pref;
+    int sel = pref_get();
     int r = do_menu(&mode_menu, &sel, NULL, false);
     return r == MENU_ATTACHED_USB ? r : 0;
 }
@@ -369,7 +380,7 @@ static char *mode_text(int sel, void *data, char *buf, size_t n)
     if (st.pref == PREF_AUTO)
         snprintf(buf, n, "Mode: Auto (%s)", pref_name[st.mode == MODE_BT ? 2 : 1]);
     else
-        snprintf(buf, n, "Mode: %s", pref_name[st.pref]);
+        snprintf(buf, n, "Mode: %s", pref_name[st.mode == MODE_BT ? 2 : 1]);
     return buf;
 }
 MENUITEM_FUNCTION_DYNTEXT(mode_item, MENU_FUNC_CHECK_RETVAL, mode_open, mode_text, NULL,
@@ -378,3 +389,18 @@ MENUITEM_FUNCTION_DYNTEXT(mode_item, MENU_FUNC_CHECK_RETVAL, mode_open, mode_tex
 /* Settings > Sound's items: ours first, then the ones it had (apply.py puts
  * their addresses in) */
 const void *asher_sound_items[8] = { &mode_item };
+
+/* ---- hold Menu > Listening (the add-on's menu): the other mode, by hand ----
+ * For a dock, which the iPod can't tell from Bluetooth. On Auto it lasts until
+ * headphones go in or out; Always Wired / Always Bluetooth just swap. */
+static int listen_get(void) { return st.mode; }          /* 0 Bluetooth, 1 wired */
+static void listen_swap(void)
+{
+    int m = !st.mode;
+    if (st.pref == PREF_WIRED || st.pref == PREF_BT) st.pref = m == MODE_BT ? PREF_BT : PREF_WIRED;
+    else st.pref = PREF_HAND + m * 2 + !!headphones_inserted();
+    set_mode(m);
+}
+/* always at 0x5d00 (patch.ld), where the add-on looks for it */
+__attribute__((section(".fixed"), used)) const struct { unsigned magic; int (*get)(void); void (*swap)(void); }
+    asher_listen = { 0x314e534c /* LSN1 */, listen_get, listen_swap };
