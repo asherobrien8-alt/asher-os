@@ -50,3 +50,6 @@ sleep = 0xb1268;
 sound_min = 0x9fc4c;
 sound_max = 0x9fc60;
 __aeabi_idiv = 0xb9188;
+commit_idcache = 0xbb638;
+asher_mem_lend = 0x9eec;
+button_status = 0x9d620;

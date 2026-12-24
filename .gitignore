@@ -5,3 +5,6 @@ __pycache__/
 binpatch/*.o
 binpatch/*.elf
 binpatch/*.bin
+ext/obj/
+ext/*.bin
+ext/emulator/disk/

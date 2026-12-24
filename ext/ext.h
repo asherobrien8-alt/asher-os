@@ -1,0 +1,81 @@
+/* Asher OS add-on (ext.bin): things inside the 2.9.13 firmware that it uses.
+ * Addresses come from syms.ld. */
+#ifndef EXT_H
+#define EXT_H
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+#include <fcntl.h>
+#include "string-extra.h"
+#include "config.h"
+#include "system.h"
+#include "kernel.h"
+#include "file.h"
+#include "action.h"
+#include "audio.h"
+#include "button.h"
+#include "backlight.h"
+#include "menu.h"
+#include "misc.h"
+#include "settings.h"
+#include "powermgmt.h"
+#include "power.h"
+#include "splash.h"
+#include "timefuncs.h"
+#include "metadata.h"
+#include "lcd.h"
+#include "asher/asher_ui.h"
+#include "asher/asher_check.h"
+
+/* aui_list as it is in 2.9.13 (the source tree has an older one) */
+struct lst {
+    const char *title;
+    int count, sel, top;
+    bool two_line, chevrons, letter_jump;
+    void (*get)(struct lst *, int, char *, size_t, char *, size_t);
+    int (*select)(struct lst *, int);
+    void *data;
+    int (*style)(struct lst *, int);
+    bool music;
+    int (*hold)(struct lst *, int);
+    int (*art)(struct lst *, int, char *, size_t);
+    void *slider;
+};
+struct song { int idx, title, artist, crc, album, aart; unsigned short trk; unsigned char dup, x; };
+struct art_row { int name, start, count; };
+
+extern int asher_layout, asher_shufmode, home_vars[], pool_[], xfonts[];
+extern int *by_artist_p, *by_title_p;
+extern const char *font_names[], *anim_names[], *theme_files[], *theme_names[];
+extern bool sleep_on, wake_flag;
+extern long quiet_until;
+extern unsigned list_chevron;
+extern struct menu_item_ex eq_menu_item, theme_menu_item;
+extern const struct menu_item_ex *eq_menu_sub[], *theme_menu_sub[];
+struct eqp { const char *name; int precut; struct { int type, cutoff, q, gain; } b[10]; };
+extern struct eqp eqps[];
+
+int  lib_ready_orig(void);
+int  list_run(struct lst *l);
+void songs_get(struct lst *, int, char *, size_t, char *, size_t);
+int  songs_select(struct lst *, int);
+int  songs_style(struct lst *, int);
+int  songs_hold(struct lst *, int);
+int  songs_art(struct lst *, int, char *, size_t);
+int  play_entries(int *order, int count, int start, int shuffle, int cont);
+void asher_prefs_save(void);
+int  pick_theme(int);
+void put_rect(int x, int y, int w, int h);
+void corner_mark(int x, int y, unsigned c);          /* the sleep timer sign */
+long next_second(void);
+void stats_orig(void *media);
+int  bar_play_state(void);
+void volume_size(int v, unsigned long long *kb, unsigned long long *free_kb);
+const char *asher_shuffle_word(void);
+int  asher_moon_phase(int year, int month, int day, int hour, int minute);
+void *memcpy_(void *, const void *, size_t);
+void font_disable_all(void);
+void commit_idcache(void);
+struct mp3entry *np_track(void);
+long np_elapsed(struct mp3entry *);
+#endif

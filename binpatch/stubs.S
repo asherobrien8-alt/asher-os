@@ -23,4 +23,10 @@ stub_home:                       @ replaces "bl asher_home" (root_menu.c)
     bl      asher_home_opening
     pop     {r0, r1, r2, lr}
     b       asher_home
+    .global stub_ext
+stub_ext:                        @ replaces "bl asher_mem_lend" (asher_theme_apply_saved)
+    push    {r4, lr}
+    bl      asher_ext_load
+    pop     {r4, lr}
+    b       asher_mem_lend
     .ltorg

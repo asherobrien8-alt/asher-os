@@ -1,4 +1,4 @@
-# binpatch: Asher OS 2.9.16 for the iPod Video
+# binpatch: Asher OS 2.10.0 for the iPod Video
 
 The source for Asher OS 2.9.2 to 2.9.13 was lost, so 2.9.14 and later are
 built on top of the real 2.9.13 firmware instead of from source.
@@ -36,3 +36,6 @@ Files:
 
 The source tree itself is being brought back to 2.9.13 piece by piece:
 every part that now builds to exactly the same code as 2.9.13 is committed.
+
+2.10.0 also loads an add-on, `../ext`, into 512 KB taken from the front of the
+music buffer (`ext_load.c`). New features go there from now on.
