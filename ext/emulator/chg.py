@@ -20,7 +20,8 @@ def run(p,h):
     for i in range(int(h*3600)):
         p.t(100); p.soc+= (-15/3600 if p.cr() or not p.plug else 35/3600) ; p.soc=min(100,p.soc)
         p.call(sy['x_power_inputs']); st=p.r(sy['st'])&0xff
-        if st!=last: ev.append('%dm %s %.0f%%'%(i//60,['charge','rest','HOLD','try'][st],p.soc)); last=st
+        if st==4 or last==4 and st==0: last=st; continue
+        if st!=last: ev.append('%dm %s %.0f%%'%(i//60,['charge','rest','HOLD','try','look'][st],p.soc)); last=st
     return ev
 p=make(); print('wall, first time :',run(p,3),'works',p.r(sy['works'])); 
 p.plug=False; print('unplugged        :',run(p,0.1),'cut',p.isc()); p.plug=True; print('back in          :',run(p,1))

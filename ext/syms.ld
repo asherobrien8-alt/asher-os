@@ -1913,6 +1913,7 @@ PROVIDE(list_viewers = 0x32438);
 PROVIDE(list_viewers_item = 0xc097c);
 PROVIDE(list_y0 = 0x163c8);
 PROVIDE(listcfg = 0x806dbc);
+PROVIDE(live_ok = 0x1c9bc5);
 PROVIDE(ll_insert_first = 0x95ee0);
 PROVIDE(ll_insert_last = 0x95ef8);
 PROVIDE(ll_insert_next = 0x95ebc);

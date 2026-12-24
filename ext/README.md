@@ -9,6 +9,7 @@ held while the iPod starts, the iPod runs without it.
 - `loader.c`: loading screens. Main screen icons open with the Stats animation at
   its own speed; anything else shows a click wheel with a light running round it.
 - `themes.c`: Mirage and Nocturne, the Connected screens, the Theme menu.
+- `battery.c`: a battery percentage that isn't fooled by charging.
 - `charge.c`: Settings > Charge Limit, which stops charging at 80 to 95 percent.
 - `popup.c`: system pop-ups; each theme has its own lettering and box.
 - `skip.c`: after a skip the new song (and cover) shows at once and stays, and the

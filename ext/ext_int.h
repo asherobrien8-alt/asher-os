@@ -32,6 +32,8 @@ void x_np_bg(fb_data *dst, const fb_data *src, size_t n);
 int  x_lib_ready(void);
 int  x_artist_page(const char *title, int *order, int count, int letters, int cont);
 void themes_start(void);
+int x_battery_level(void);
+void battery_step(bool plugged, bool fed, bool looks);
 void x_skip(int offset);
 struct mp3entry *x_current_track(void);
 int x_cover(int slot);

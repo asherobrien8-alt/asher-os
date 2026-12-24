@@ -10,6 +10,7 @@
  *  - themes.c     Mirage and Nocturne, the Connected screens, theme menu
  *  - popup.c      system pop-ups, each theme with its own lettering
  *  - skip.c       the new song shows at once after a skip, and stays
+ *  - battery.c    a battery percentage that isn't fooled by charging
  *  - charge.c     stops charging at a limit
  *  - this file    putting it all in place, EQ presets                     */
 #include "ext.h"
@@ -64,6 +65,7 @@ static const struct hook hooks[] = {
     { 0x105d4, 0, H_BL, x_cover, NULL },
     { 0x10a24, 0xe92d47f3, H_ENTRY, x_bolt, t_bolt },
     { 0x9bc38, 0, H_ENTRY, x_backdrop, t_backdrop },
+    { 0x8def4, 0, H_ENTRY, x_battery_level, NULL },
     { 0xa1860, 0xe3500063, H_ENTRY, x_maxcurrent, t_maxcur },
     { 0x8e564, 0, H_BL, x_power_inputs, NULL },
     { 0x1da9c, 0, H_BL, x_lib_ready, NULL },

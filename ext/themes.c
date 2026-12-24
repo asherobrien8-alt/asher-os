@@ -814,6 +814,7 @@ static bool mine(void) { return asher_layout == 0; }       /* the other looks ha
 bool x_usbs_on(void) { return mine() || ORIG(bool (*)(void), t_usbon)(); }
 void x_usbs_draw(bool full)
 {
+    live_ok = false;                       /* a long song name must stop sliding: it would draw over this */
     if (mine()) { usb_draw(full, false, 0); return; }
     usb_words = true;
     ORIG(void (*)(bool), t_usbdraw)(full);
@@ -821,6 +822,7 @@ void x_usbs_draw(bool full)
 }
 void x_usbs_eject(bool full, int pct)
 {
+    live_ok = false;
     if (mine()) usb_draw(full, true, pct); else ORIG(void (*)(bool, int), t_usbej)(full, pct);
 }
 

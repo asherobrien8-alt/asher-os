@@ -55,6 +55,7 @@ extern char pop_text[], pop_line[4][64];   /* the pop-up that's up */
 extern int pop_n, pop_w, pop_h, pop_x, pop_y;
 extern volatile int skip_offset;            /* skips the player hasn't done yet */
 extern int aa_slot;
+extern volatile bool live_ok;              /* long names may slide on this screen */
 extern bool sleep_on, wake_flag;
 extern long quiet_until;
 extern unsigned list_chevron;
@@ -65,6 +66,8 @@ extern struct eqp eqps[];
 
 int  aui_font(int which);
 void pcmbuf_update_volume(void);
+int  _battery_voltage(void);
+extern unsigned short percent_to_volt_discharge[11];
 bool halt_decoding_track(bool stop);
 void audio_begin_track_change(int type, int stat);
 bool ata_disk_is_active(void);
