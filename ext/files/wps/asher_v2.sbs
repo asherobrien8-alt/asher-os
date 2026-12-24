@@ -1,19 +1,19 @@
 # Asher OS status bar: Retro V2
-%Fl(2,14-ChakraPetch-SemiBold.fnt)
-%Fl(3,13-ChakraPetch-SemiBold.fnt)
-%Fl(4,16-ChakraPetch-Bold.fnt)
+%Fl(2,16-Oxanium-SemiBold.fnt)
+%Fl(4,18-Oxanium-Bold.fnt)
 %X(back.bmp)
 %xl(p,playstate.bmp,0,0,2)
+%xl(o,batt.bmp,0,0)
 %Vi(-,6,32,308,-,1)
-%V(8,0,84,14,2)%Vf(f6ff3c)
+%V(10,8,90,16,2)%Vf(ffffff)
 %al%cl:%cM %cP
-%V(8,12,84,14,3)%Vf(a9c4ea)
-%al%ca %cb %ce
-%V(108,2,112,19,4)%Vf(ffffff)
+%V(98,7,120,18,4)%Vf(ffffff)
 %ac%?Lt<%Lt>
-%V(228,8,10,12,-)
+%V(228,9,10,12,-)
 %?mp<|%xd(p,2)|%xd(p,1)|%xd(p,2)|%xd(p,2)>
-%V(241,6,34,17,2)%Vf(ffffff)
-%ar%bl
-%V(280,8,33,12,-)
-%bl(0,0,33,12,cells.bmp)
+%V(238,8,37,16,2)%Vf(ffffff)
+%ar%bl%%
+%V(280,8,34,13,-)
+%xd(o)
+%V(282,10,27,9,-)
+%bl(0,0,27,9,fill.bmp)

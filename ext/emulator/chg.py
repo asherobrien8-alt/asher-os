@@ -27,7 +27,11 @@ p.plug=False; print('unplugged        :',run(p,0.1),'cut',p.isc()); p.plug=True;
 p.u.mem_write(sy['limit'],struct.pack('<i',95)); 
 p=make('95:1'); print('95 on a computer :',(setattr(p,'pc',True),run(p,2))[1])
 p=make('100:1'); print('no limit         :',run(p,1.5),round(p.soc))
-p=make(); p.pc=True; print('computer, untried:',run(p,2),'works',p.r(sy['works']),'cut',p.isc())
+p=make(); p.pc=True; print('drive in use, untried:',run(p,2),'works',p.r(sy['works']),'cut',p.isc())
+p=make(); p.soc=100.; print('full already     :',run(p,3),'works',p.r(sy['works']))
+p=make(); a=run(p,0.0006); p.pc=True; print('plugged into computer:',a,run(p,3),'works',p.r(sy['works']))
+p=make(); p.soc=100.; p.dead=True; print('full, pin dead   :',run(p,1),'works',p.r(sy['works']))
+p=make(); p.soc=100.; run(p,0.01); print('news',[p.call(sy['charge_news'])&255 for _ in range(3)]); p.plug=False; run(p,.01); p.plug=True; run(p,.01); print('again',[p.call(sy['charge_news'])&255 for _ in range(2)])
 p=make(); p.dead=True; print('pin does nothing :',run(p,1),'works',p.r(sy['works']),'cut',p.isc())
 p=make(); p.fakepull=True; print('looks like a pull:',run(p,1)[:8],'works',p.r(sy['works']),'cut',p.isc())
 # the pin itself

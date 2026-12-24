@@ -48,6 +48,7 @@ struct art_row { int name, start, count; };
 extern int asher_layout, asher_shufmode, home_vars[], pool_[], xfonts[];
 extern int *by_artist_p, *by_title_p;
 extern const char *font_names[], *anim_names[], *theme_files[], *theme_names[];
+extern fb_data lcd_fb[];                    /* what's on the screen right now */
 extern bool sleep_on, wake_flag;
 extern long quiet_until;
 extern unsigned list_chevron;

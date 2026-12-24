@@ -21,7 +21,7 @@ static unsigned b_to(unsigned at, unsigned to, unsigned op)
 { return op | (((to - (at + 8)) >> 2) & 0xffffff); }
 
 unsigned t_theme[4], t_text[4], t_textw[4], t_fonth[4], t_round[4], t_vgrad[4], t_bar[4], t_bartext[4],
-         t_loading[4], t_ticks[4], t_usbdraw[4], t_usbej[4], t_usbon[4], t_homedraw[4], t_spritec[4], t_present[4], t_maxcur[4];
+         t_loading[4], t_ticks[4], t_usbdraw[4], t_usbej[4], t_usbon[4], t_homedraw[4], t_spritec[4], t_present[4], t_maxcur[4], t_bolt[4], t_backdrop[4];
 void stub_homedraw(void);
 
 static const struct hook hooks[] = {
@@ -46,6 +46,8 @@ static const struct hook hooks[] = {
     { 0x0dd20, 0, H_BL, x_home_open, NULL },
     { 0x0c8c4, 0, H_BL, x_stats, NULL },
     { 0x211f8, 0, H_BL, x_np_bg, NULL },
+    { 0x10a24, 0xe92d47f3, H_ENTRY, x_bolt, t_bolt },
+    { 0x9bc38, 0, H_ENTRY, x_backdrop, t_backdrop },
     { 0xa1860, 0xe3500063, H_ENTRY, x_maxcurrent, t_maxcur },
     { 0x8e564, 0, H_BL, x_power_inputs, NULL },
     { 0x1da9c, 0, H_BL, x_lib_ready, NULL },

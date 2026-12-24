@@ -5,7 +5,7 @@ enum { XT_NONE, XT_V2, XT_NOC };
 extern int xt_sel;
 #define XT (asher_layout == 0 ? xt_sel : 0)
 extern unsigned t_theme[], t_text[], t_textw[], t_fonth[], t_round[], t_vgrad[], t_bar[], t_bartext[],
-                t_loading[], t_ticks[], t_usbdraw[], t_usbej[], t_usbon[], t_homedraw[], t_spritec[], t_present[], t_maxcur[];
+                t_loading[], t_ticks[], t_usbdraw[], t_usbej[], t_usbon[], t_homedraw[], t_spritec[], t_present[], t_maxcur[], t_bolt[], t_backdrop[];
 #define ORIG(type, t) ((type)(void *)(t))
 
 const struct aui_theme *x_theme(void);
@@ -35,6 +35,9 @@ void themes_start(void);
 void x_maxcurrent(int ma);
 unsigned int x_power_inputs(void);
 bool charge_held(void);
+bool charge_news(void);
+void x_bolt(void (*rect)(int, int, int, int, unsigned), int x, int y);
+void x_backdrop(fb_data *b);
 void charge_words(char *b, size_t n);
 void charge_save(void);
 void charge_start(void);
@@ -44,9 +47,6 @@ extern const short *const sin_tab;
 static inline int isin(int a) { return sin_tab[a & 255]; }
 static inline int icos(int a) { return sin_tab[(a + 64) & 255]; }
 void mask_draw(const unsigned char *m, int w, int h, int x, int y, unsigned rgb, int op, int zoom);
-void cut_box(int x, int y, int w, int h, int c, unsigned top, unsigned bot);
-void cut_line(int x, int y, int w, int h, int c, unsigned rgb);
-void cut_shade(int x, int y, int w, int h, int c, int keep, unsigned tint);
 unsigned mix(unsigned a, unsigned b, int t256);
 int  lib_songs(int *artists, int *albums);
 #endif

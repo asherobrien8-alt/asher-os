@@ -8,19 +8,20 @@
  * at the limit charging pauses for two minutes, and only if the battery is
  * really there does it stay off; otherwise it gets five more minutes.
  *
- * Before it's ever used, the pin is tried out for a few seconds, and only
- * while no computer is using the drive: if cutting the power looked like the
- * cable being pulled, a copy could break. The answer is kept in charge.txt. */
+ * Before it's ever used, the pin is tried out for two seconds right after the
+ * cable goes in, before a computer can have the drive: if cutting the power
+ * looked like the cable being pulled, a copy could break. The answer is kept
+ * in charge.txt. */
 #include "ext.h"
 #include "ext_int.h"
 
 #define SAVE "/.rockbox/asher/charge.txt"
 
 static volatile int limit = 80, works;     /* works: 0 not tried yet, 1 yes, -1 no */
-static volatile bool dirty, cut;
+static volatile bool dirty, cut, told;
 static volatile enum { CHARGE, REST, HOLD, TRY } st;
 static int asked = 500;                    /* what the USB code last asked for */
-static long until, next, plugged;
+static long until, next;
 
 static void set_pin(void)
 {
@@ -55,25 +56,27 @@ unsigned int x_power_inputs(void)
         static int gone;                   /* it looked like a pulled cable, or was one: three times is no accident */
         if (st == TRY && ++gone == 3) { works = -1; dirty = true; }
         if (st != CHARGE || until) { go(CHARGE, 0); until = 0; }
-        plugged = now;
+        told = false;
         return in;
     }
     if (st == TRY)
     {
         if (TIME_BEFORE(now, until)) return in;
-        works = charging_state() ? -1 : 1;
+        works = charging_state() ? -1 : 1; /* (full already: not charging anyway, HOLD looks again) */
         dirty = true;
         go(CHARGE, 0);
         return in;
     }
     if (works == 0)
     {
-        if (limit < 100 && charging_state() && !usb_exclusive_storage()
-            && TIME_AFTER(now, plugged + 15 * HZ)) go(TRY, 4 * HZ);
+        if (limit < 100 && !usb_exclusive_storage()) go(TRY, 2 * HZ);
         return in;
     }
     if (works < 0 || limit >= 100) { if (cut) go(CHARGE, 0); return in; }
     int bat = battery_level();
+    static int odd;                        /* still charging though it's cut: it doesn't work after all */
+    odd = cut && charging_state() ? odd + 1 : 0;
+    if (odd > 10) { works = -1; dirty = true; go(CHARGE, 0); return in; }
     if (bat < 0) return in;
     switch (st)
     {
@@ -86,12 +89,20 @@ unsigned int x_power_inputs(void)
         break;
     case HOLD:
         if (bat <= limit - 8) go(CHARGE, 300 * HZ);
+        else if (bat >= 99 && TIME_AFTER(now, until + 90 * 60 * HZ))     /* it would be down by now */
+        { works = -1; dirty = true; go(CHARGE, 0); }
         break;
     default: break;
     }
     return in;
 }
 bool charge_held(void) { return st == REST || st == HOLD; }
+bool charge_news(void)                     /* it has just stopped: say so, once per time it's plugged in */
+{
+    if (!charge_held() || told) return false;
+    told = true;
+    return true;
+}
 /* what to say about the battery while plugged in */
 void charge_words(char *b, size_t n)
 {

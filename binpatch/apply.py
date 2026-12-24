@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make Asher OS 2.10.1 (iPod Video) from the 2.9.13 rockbox.ipod.
+"""Make Asher OS 2.10.2 (iPod Video) from the 2.9.13 rockbox.ipod.
 usage: apply.py <2.9.13 rockbox.ipod> <patch.bin> <patch.elf> <out rockbox.ipod>"""
 import struct, sys, subprocess, hashlib
 src, pbin, pelf, out = sys.argv[1:5]
@@ -52,7 +52,7 @@ bl(0xa8d4, syms['stub_ext'], word(0xa8d4))
 assert word(0x1e8980) == 0x8648d3
 struct.pack_into('<I', b, 0x1e8980, 0x8e48d3)
 n = 0
-for old, new in ((b'Asher OS 2.9.13\0', b'Asher OS 2.10.1\0'), (b'Version 2.9.13\0', b'Version 2.10.1\0')):
+for old, new in ((b'Asher OS 2.9.13\0', b'Asher OS 2.10.2\0'), (b'Version 2.9.13\0', b'Version 2.10.2\0')):
     i = bytes(b).find(old); assert i > 0; b[i:i + len(new)] = new; n += 1
 csum = (5 + sum(b)) & 0xffffffff
 struct.pack_into('>I', d, 0, csum)

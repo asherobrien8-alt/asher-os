@@ -2,82 +2,84 @@
  *  - opening something from the main screen: the Stats animation, once
  *    through at its own speed. If the thing is still loading after that, the
  *    same animation carries on until its first screen is there.
- *  - anything else: straight away a small panel over what was already on
- *    screen, with a knot that keeps tying itself */
+ *  - anything else: straight away the click wheel, with a light running round
+ *    it, on its own over what was already on screen. No box, no words. */
 #include "ext.h"
 #include "ext_int.h"
 
-#define KW     104                         /* the knot's box */
-#define KH     70
-#define PTS    176
+#include "gen_wheel.h"
 
-struct look { unsigned bg, edge, c1, c2, text; int cut; };
+#define WB  104                            /* the square it's drawn in, soft shadow included */
+#define WX  ((LCD_WIDTH - WB) / 2)
+#define WY  ((LCD_HEIGHT - WB) / 2 + 8)
+#define WM  ((WB - 72) / 2)
+
+struct look { unsigned bg, c1, c2; };      /* shadow, tail, head */
 static void look_now(struct look *k)
 {
-    static const struct look v1 = { 0x0b0d22, 0x6a57e6, 0x7b5cff, 0x39b6ff, 0xffffff, 0 },
-        v2  = { 0x060a1a, 0x35e6ff, 0x35e6ff, 0xf6ff3c, 0xf6ff3c, 10 },
-        noc = { 0x1a100c, 0x3a2820, 0xff9e5c, 0xfff2e6, 0xfff2e6, 0 },
-        orig = { 0xffffff, 0xb9bdc6, 0x1b67d4, 0x8ec3fa, 0x000000, 0 },
-        dark = { 0x15161a, 0x3a3c42, 0x4f9cf0, 0xffffff, 0xffffff, 0 },
-        modern = { 0xffffff, 0xe5e5ea, 0xfa2346, 0x0a84ff, 0x1c1c1e, 0 },
-        moon = { 0x231d3d, 0xece4cf, 0xece4cf, 0x8a82a6, 0xece4cf, 0 };
+    static const struct look v1 = { 0x05060f, 0x7b5cff, 0x4fc8ff }, v2 = { 0x030602, 0x4f9a10, 0xc8ff4a },
+        noc = { 0x0e0704, 0xc8602c, 0xffe2c8 }, orig = { 0xffffff, 0x1b67d4, 0x0b4fb4 }, dark = { 0x08090c, 0x3a78c8, 0xffffff },
+        modern = { 0xffffff, 0xff7d90, 0xfa2346 }, moon = { 0x17122b, 0x8a82a6, 0xece4cf };
     static const struct look *const by_style[] = { &v1, &orig, &dark, &modern, &moon };
     *k = XT == XT_V2 ? v2 : XT == XT_NOC ? noc : *by_style[MIN((unsigned)aui_style(), 4)];
 }
 
-static void knot(int x0, int y0, long t, const struct look *k)
+static bool fresh = true;                  /* a new screen has come up since */
+static void wheel(void)
 {
-    static unsigned char zb[KW * KH];
-    memset(zb, 0, sizeof(zb));
-    int a = t * 5 / 4, b = t * 2 / 3, sa = isin(a), ca = icos(a), sb = isin(b), cb = icos(b);
-    int fat = 74 + (isin(t * 2) >> 9);     /* it breathes */
-    for (int i = 0; i < PTS; i++)
-    {
-        int u = i * 256 / PTS;             /* a trefoil: 2 around, 3 through */
-        int r = 128 + (icos(3 * u) * fat >> 14);
-        int x = icos(2 * u) * r >> 14, y = isin(2 * u) * r >> 14, z = isin(3 * u) * fat >> 14;
-        int y1 = (y * ca - z * sa) >> 14, z1 = (y * sa + z * ca) >> 14;
-        int x2 = (x * cb + z1 * sb) >> 14, z2 = (z1 * cb - x * sb) >> 14;
-        int d = 560 - z2;                  /* a little perspective */
-        int sx = KW / 2 + x2 * 118 / d, sy = KH / 2 + y1 * 86 / d;
-        int s = z2 > 70 ? 5 : z2 > 0 ? 4 : z2 > -90 ? 3 : 2;
-        int depth = MIN(255, MAX(1, (z2 + 230) * 255 / 460));
-        int run = (i * 256 / PTS - t * 5) & 255;                    /* the light running along it */
-        unsigned c = mix(k->c1, k->c2, run < 128 ? run * 2 : (255 - run) * 2);
-        c = mix(k->bg, c, 70 + depth * 186 / 255);
-        fb_data v = LCD_RGBPACK((c >> 16) & 255, (c >> 8) & 255, c & 255);
-        for (int j = sy - s / 2; j < sy - s / 2 + s; j++)
-            for (int q = sx - s / 2; q < sx - s / 2 + s; q++)
-                if (q >= 0 && q < KW && j >= 0 && j < KH && zb[j * KW + q] <= depth)
-                {
-                    zb[j * KW + q] = depth;
-                    aui_fb[(y0 + j) * LCD_WIDTH + x0 + q] = v;
-                }
-    }
-}
-
-static void panel(const char *text, const char *sub)
-{
+    static fb_data under[WB * WB], pic[WB * WB];
+    static long last;
     struct look k;
     look_now(&k);
-    int w = 148, h = KH + 20 + (text ? 18 : 0) + (sub ? 15 : 0);
-    int tw = text ? aui_text_w(AF_SMALL, text) + 28 : 0, sw = sub ? aui_text_w(AF_SMALLR, sub) + 28 : 0;
-    w = MIN(300, MAX(w, MAX(tw, sw)));
-    int x = (LCD_WIDTH - w) / 2, y = (LCD_HEIGHT - h) / 2 + 8;
-    if (k.cut) { cut_box(x, y, w, h, k.cut, k.bg, k.bg); cut_line(x, y, w, h, k.cut, k.edge); }
-    else
-    {
-        int r = aui_style() == STY_MOON ? 0 : 14;
-        ORIG(void (*)(int, int, int, int, int, unsigned, unsigned), t_round)(x, y, w, h, r, k.edge, k.edge);
-        ORIG(void (*)(int, int, int, int, int, unsigned, unsigned), t_round)(x + 2, y + 2, w - 4, h - 4, r ? r - 2 : 0, k.bg, k.bg);
+    long now = current_tick;
+    if (fresh || TIME_AFTER(now, last + HZ / 2))
+    {                                      /* what it goes over, sinking into a soft round shadow */
+        for (int y = 0; y < WB; y++)
+            for (int x = 0; x < WB; x++)
+            {
+                int dx = 2 * x - WB + 1, dy = 2 * y - WB + 1, d = WB * WB - dx * dx - dy * dy;
+                int a = d <= 0 ? 0 : MIN(236, d * 460 / (WB * WB));
+                unsigned p = lcd_fb[(WY + y) * LCD_WIDTH + WX + x];
+                unsigned c = mix(((p >> 11) << 19) | (((p >> 5) & 63) << 10) | ((p & 31) << 3), k.bg, a);
+                under[y * WB + x] = FB_RGBPACK((c >> 16) & 255, (c >> 8) & 255, c & 255);
+            }
+        fresh = false;
     }
-    knot(x + (w - KW) / 2, y + 10, current_tick, &k);
+    last = now;
+    memcpy(pic, under, sizeof(pic));
+    /* round in 1.2 s, quicker over the top and slower at the bottom */
+    int t = now * 256 / (HZ * 6 / 5), head = (t + (isin(t) * 26 >> 14)) & 255, beat = 40 + (isin(t * 2) >> 11);
+    unsigned ring[256];
+    for (int i = 0; i < 256; i++)          /* brightest at the head, fading behind it */
+    {
+        int f = MAX(0, 210 - i) * 256 / 210;
+        ring[i] = mix(k.c1, k.c2, f) & 0xffffff;
+        ring[i] |= (unsigned)(44 + (f * f >> 8) * 211 / 256) << 24;
+    }
+    int hx = isin(head) * 27 >> 10, hy = -(icos(head) * 27 >> 10);     /* 1/16 dots */
+    for (int y = 0; y < 72; y++)
+        for (int x = 0; x < 72; x++)
+        {
+            int d = wh_dist[y * 72 + x], a = 0;                        /* 1/5 dots */
+            unsigned c = 0;
+            if (d < 60) { a = MIN(5, beat + 3 - d) * 51; c = k.c2; }
+            else if (d > 98 && d < 172)                                /* the wheel: 20.5 to 33.5 dots out */
+            {
+                unsigned v = ring[(head - wh_ang[y * 72 + x]) & 255];
+                a = MIN(5, MIN(d - 99, 171 - d)) * (int)(v >> 24) / 5; c = v & 0xffffff;
+                int qx = x * 16 - 568 - hx, qy = y * 16 - 568 - hy, q = qx * qx + qy * qy;     /* its round front */
+                if (q < 104 * 104) { int e = MIN(255, (104 * 104 - q) / 13); if (e > a) { a = e; c = k.c2; } }
+            }
+            if (a <= 0) continue;
+            fb_data *p = &pic[(y + WM) * WB + x + WM];
+            unsigned u = *p;
+            c = mix(((u >> 11) << 19) | (((u >> 5) & 63) << 10) | ((u & 31) << 3), c, MIN(a, 255) + 1);
+            *p = FB_RGBPACK((c >> 16) & 255, (c >> 8) & 255, c & 255);
+        }
     lcd_set_viewport(NULL);
     lcd_set_drawmode(DRMODE_SOLID);
-    lcd_bitmap_part(aui_fb, x, y, STRIDE_MAIN(LCD_WIDTH, LCD_HEIGHT), x, y, w, h);
-    if (text) aui_text(AF_SMALL, LCD_WIDTH / 2, y + KH + 13, k.text, text, w - 16, 1);
-    if (sub) aui_text(AF_SMALLR, LCD_WIDTH / 2, y + KH + 13 + (text ? 17 : 0), mix(k.bg, k.text, 170), sub, w - 16, 1);
-    lcd_update_rect(x, y, w, h);
+    lcd_bitmap(pic, WX, WY, WB, WB);
+    lcd_update_rect(WX, WY, WB, WB);
 }
 
 /* ---- opening something from the main screen ---- */
@@ -94,20 +96,21 @@ static void stats_frame(bool once)
 void x_present(void)                       /* a screen is being shown */
 {
     if (!in_stats) opening = false;
+    fresh = true;
     ORIG(void (*)(void), t_present)();
 }
 
 void x_loading_draw(int which, const char *text, const char *sub, long start, bool once)
 {
     static long lit;
-    (void)which; (void)start;
+    (void)which; (void)start; (void)text; (void)sub;
     if (once) return;                      /* the short intros: x_home_open does that now */
     if (!is_backlight_on(true)) return;
     if (opening && TIME_BEFORE(current_tick, open_last + HZ / 2)) { stats_frame(false); return; }
     opening = false;                       /* (Settings has no aui_present: time tells) */
     long now = current_tick;
     if (TIME_AFTER(now, lit + HZ / 2)) { lit = now; backlight_on(); }
-    panel(text, sub);
+    wheel();
     yield();
 }
 int x_loading_ticks(int which) { (void)which; return 3; }

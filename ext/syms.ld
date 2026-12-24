@@ -1831,6 +1831,7 @@ PROVIDE(lcd_drawrect = 0x9cd8c);
 PROVIDE(lcd_fastpixelfuncs = 0x1bea48);
 PROVIDE(lcd_fastpixelfuncs_backdrop = 0x15e7b0);
 PROVIDE(lcd_fastpixelfuncs_bgcolor = 0x15e7d0);
+PROVIDE(lcd_fb = 0x831b10);
 PROVIDE(lcd_fill_viewport = 0x9c784);
 PROVIDE(lcd_fillrect = 0x9c5ec);
 PROVIDE(lcd_frameaddress_default = 0x9b560);
