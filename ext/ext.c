@@ -8,6 +8,7 @@
  *  - artists.c    one profile per artist, shuffle on an artist's page
  *  - loader.c     loading screens
  *  - themes.c     Retro V2 and Nocturne, the Connected screens, theme menu
+ *  - charge.c     stops charging at a limit
  *  - this file    putting it all in place, EQ presets                     */
 #include "ext.h"
 #include "ext_int.h"
@@ -20,7 +21,7 @@ static unsigned b_to(unsigned at, unsigned to, unsigned op)
 { return op | (((to - (at + 8)) >> 2) & 0xffffff); }
 
 unsigned t_theme[4], t_text[4], t_textw[4], t_fonth[4], t_round[4], t_vgrad[4], t_bar[4], t_bartext[4],
-         t_loading[4], t_ticks[4], t_usbdraw[4], t_usbej[4], t_usbon[4], t_homedraw[4], t_spritec[4];
+         t_loading[4], t_ticks[4], t_usbdraw[4], t_usbej[4], t_usbon[4], t_homedraw[4], t_spritec[4], t_present[4], t_maxcur[4];
 void stub_homedraw(void);
 
 static const struct hook hooks[] = {
@@ -31,6 +32,7 @@ static const struct hook hooks[] = {
     { 0x0f040, 0xe92d4ff0, H_ENTRY, x_round, t_round },
     { 0x0f29c, 0xe92d401f, H_ENTRY, x_vgrad, t_vgrad },
     { 0x0fba0, 0, H_ENTRY, x_sprite_c, t_spritec },
+    { 0x11928, 0xe92d4013, H_ENTRY, x_present, t_present },
     { 0x11028, 0xe92d4ff0, H_ENTRY, x_topbar, t_bar },
     { 0x120bc, 0xe92d4ff0, H_ENTRY, x_topbar_text, t_bartext },
     { 0x12538, 0xe92d4ff0, H_ENTRY, x_loading_draw, t_loading },
@@ -44,6 +46,8 @@ static const struct hook hooks[] = {
     { 0x0dd20, 0, H_BL, x_home_open, NULL },
     { 0x0c8c4, 0, H_BL, x_stats, NULL },
     { 0x211f8, 0, H_BL, x_np_bg, NULL },
+    { 0xa1860, 0xe3500063, H_ENTRY, x_maxcurrent, t_maxcur },
+    { 0x8e564, 0, H_BL, x_power_inputs, NULL },
     { 0x1da9c, 0, H_BL, x_lib_ready, NULL },
     { 0x1c7dc, 0, H_BL, x_artist_page, NULL },
 };
@@ -58,7 +62,7 @@ static bool fits(void)
         if (hooks[i].expect && w != hooks[i].expect) return false;
         if (hooks[i].kind == H_BL && (w >> 24) != 0xeb) return false;
     }
-    return eq_menu_item.flags == 0x13010 && theme_menu_item.flags == 0x5010
+    return eq_menu_item.flags == 0x13010 && theme_menu_item.flags == 0x5010 && settings_item.flags == 0xe010
         && !strcmp(eqps[2].name, "Cadenza Fix") && list_chevron == 0x6c7290;
 }
 
@@ -120,6 +124,7 @@ __attribute__((section(".entry"))) int ext_main(void)
     for (int i = 0; i < 5; i++)           /* the other loading pictures aren't used any more: */
         if (i != 1) anim_names[i] = "-";  /* a quicker start, and more memory for songs */
     themes_start();
+    charge_start();
     commit_idcache();
     return 1;
 }

@@ -10,7 +10,7 @@ for l in open(sys.argv[2]):
     if len(p) == 3 and p[1] == '=': S[p[0]] = int(p[2], 16)
 S.update(home_vars=0x1c8ea8, pool_=0x3a2570, xfonts=0x1bc39c, by_artist_p=0x3a4568 + 0xd84, by_title_p=0x3a4568 - 0x9c8,
   font_names=0xbd45c, anim_names=0xbd45c + 0x174, theme_files=0xbd0e4, theme_names=0xbd0f8, sleep_on=0x1c8eb0 + 0xd11, wake_flag=0x1c9291, quiet_until=0x1ca128, list_chevron=0x17628,
-  eq_menu_item=0xbf3c0, theme_menu_item=0xbd10c, eq_menu_sub=0x1bc5b0, theme_menu_sub=0x1bc388, eqps=0xbe6d8,
+  eq_menu_item=0xbf3c0, theme_menu_item=0xbd10c, settings_item=0xbf828, settings_sub=0x1bc640, eq_menu_sub=0x1bc5b0, theme_menu_sub=0x1bc388, eqps=0xbe6d8,
   lib_ready_orig=0x1cef8, list_run=0x17cb8, songs_get=0x1849c, songs_select=0x1b484, songs_style=0x194a4, songs_hold=0x1eb7c, songs_art=0x1876c,
   play_entries=0x1af8c, put_rect=0x13640, corner_mark=0xf4c0, next_second=0x252dc, stats_orig=0xae80, memcpy_=0xbb5e0, commit_idcache=0xbb638,
   asher_layout=0x1c8ea0, loading_orig=0x12538, np_track=0x24f0c, np_elapsed=0x25238, aui_albumart_bitmap=0x10568, __aeabi_uidiv=0xb8fe4)

@@ -20,6 +20,7 @@
 #include "settings.h"
 #include "powermgmt.h"
 #include "power.h"
+#include "usb.h"
 #include "splash.h"
 #include "timefuncs.h"
 #include "metadata.h"
@@ -50,8 +51,8 @@ extern const char *font_names[], *anim_names[], *theme_files[], *theme_names[];
 extern bool sleep_on, wake_flag;
 extern long quiet_until;
 extern unsigned list_chevron;
-extern struct menu_item_ex eq_menu_item, theme_menu_item;
-extern const struct menu_item_ex *eq_menu_sub[], *theme_menu_sub[];
+extern struct menu_item_ex eq_menu_item, theme_menu_item, settings_item;
+extern const struct menu_item_ex *eq_menu_sub[], *theme_menu_sub[], *settings_sub[];
 struct eqp { const char *name; int precut; struct { int type, cutoff, q, gain; } b[10]; };
 extern struct eqp eqps[];
 

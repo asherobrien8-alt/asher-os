@@ -1,12 +1,12 @@
 /* Loading screens.
- *  - opening something from the main screen: a flash of the Stats animation
- *  - anything else: nothing at all for the first third of a second (most
- *    things are done by then), and after that a small panel over what was
- *    already on screen, with a knot that keeps tying itself */
+ *  - opening something from the main screen: the Stats animation, once
+ *    through at its own speed. If the thing is still loading after that, the
+ *    same animation carries on until its first screen is there.
+ *  - anything else: straight away a small panel over what was already on
+ *    screen, with a knot that keeps tying itself */
 #include "ext.h"
 #include "ext_int.h"
 
-#define WAIT   (HZ * 35 / 100)
 #define KW     104                         /* the knot's box */
 #define KH     70
 #define PTS    176
@@ -80,37 +80,52 @@ static void panel(const char *text, const char *sub)
     lcd_update_rect(x, y, w, h);
 }
 
+/* ---- opening something from the main screen ---- */
+static bool opening, in_stats;             /* its first screen isn't up yet / we're drawing */
+static long open_start, open_last;
+
+static void stats_frame(bool once)
+{
+    in_stats = true;
+    ORIG(void (*)(int, const char *, const char *, long, bool), t_loading)(LDR_STATS, NULL, NULL, open_start, once);
+    in_stats = false;
+    open_last = current_tick;
+}
+void x_present(void)                       /* a screen is being shown */
+{
+    if (!in_stats) opening = false;
+    ORIG(void (*)(void), t_present)();
+}
+
 void x_loading_draw(int which, const char *text, const char *sub, long start, bool once)
 {
-    static long began, last, lit;
+    static long lit;
     (void)which; (void)start;
     if (once) return;                      /* the short intros: x_home_open does that now */
-    long now = current_tick;
-    if (!last || TIME_AFTER(now, last + HZ * 6 / 10)) began = now;
-    last = now;
-    if (TIME_BEFORE(now, began + WAIT)) return;
     if (!is_backlight_on(true)) return;
+    if (opening && TIME_BEFORE(current_tick, open_last + HZ / 2)) { stats_frame(false); return; }
+    opening = false;                       /* (Settings has no aui_present: time tells) */
+    long now = current_tick;
     if (TIME_AFTER(now, lit + HZ / 2)) { lit = now; backlight_on(); }
     panel(text, sub);
     yield();
 }
-int x_loading_ticks(int which) { (void)which; return 4; }
+int x_loading_ticks(int which) { (void)which; return 3; }
 void x_intro(int which) { (void)which; }
 
 /* a main screen item was clicked: aui_end() goes here */
 void x_home_open(void)
 {
-    int st = aui_style();
-    if ((st == STY_RETRO && XT != XT_NOC) && is_backlight_on(true) && !(quiet_until && TIME_BEFORE(current_tick, quiet_until)))
+    opening = false;
+    if (aui_style() == STY_RETRO && XT != XT_NOC && is_backlight_on(true) && !(quiet_until && TIME_BEFORE(current_tick, quiet_until)))
     {
-        long t0 = current_tick;
-        void (*orig)(int, const char *, const char *, long, bool) = ORIG(void *, t_loading);
-        while (TIME_BEFORE(current_tick, t0 + 42))
+        open_start = current_tick;         /* 9 pictures, 0.12 s each */
+        while (TIME_BEFORE(current_tick, open_start + HZ * 108 / 100))
         {
-            long now = current_tick;
-            orig(LDR_STATS, NULL, NULL, now - (now - t0) * 5 / 2, true);
-            if (get_action(CONTEXT_STD, 2) != ACTION_NONE) break;
+            stats_frame(true);
+            if (get_action(CONTEXT_STD, 3) != ACTION_NONE) break;
         }
+        opening = true;
     }
     aui_end();
 }

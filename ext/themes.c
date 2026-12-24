@@ -253,8 +253,18 @@ static int face(int f)
     if (f == AF_RETRO) return XT == XT_V2 ? AF_TITLE : AF_BIG;
     return f == AF_RETRO_S || f == AF_RETRO_T ? AF_SMALL : f;
 }
+static bool usb_words;                     /* another look's Connected screen is being drawn */
 void x_text(int font, int x, int y, unsigned rgb, const char *s, int maxw, int align)
-{ ORIG(void (*)(int, int, int, unsigned, const char *, int, int), t_text)(face(font), x, y, rgb, s, maxw, align); }
+{
+    if (usb_words && s)                    /* Modern and MoonPod: don't say what the picture shows */
+    {
+        if (!strcmp(s, "Connected")) return;
+        if (!strncmp(s, "Eject from", 10)) y -= 18;
+        if (!strcmp(s, "USB CONNECTED")) s = "EJECT TO UNPLUG";
+        else if (strstr(s, "EJECT BEFORE DISC")) return;
+    }
+    ORIG(void (*)(int, int, int, unsigned, const char *, int, int), t_text)(face(font), x, y, rgb, s, maxw, align);
+}
 int x_text_w(int font, const char *s) { return ORIG(int (*)(int, const char *), t_textw)(face(font), s); }
 int x_font_h(int font) { return ORIG(int (*)(int), t_fonth)(face(font)); }
 
@@ -453,6 +463,7 @@ bool x_home_woke(void)                     /* also when the song changes, and fo
 {
     static long next;
     bool r = aui_woke();
+    charge_save();
     if (XT && song_mark() != home_song) r = true;
     if (XT == XT_NOC && (audio_status() & (AUDIO_STATUS_PLAY | AUDIO_STATUS_PAUSE)) == AUDIO_STATUS_PLAY
         && (!next || TIME_AFTER(current_tick, next))) { next = current_tick + 2 * HZ; r = true; }
@@ -559,7 +570,7 @@ void x_stats(void *media)
     aui_text(AF_SMALLR, 18, 40, lo, "BATTERY", 100, 0);
     snprintf(b, sizeof(b), "%d%%", bat);
     if (v2) aui_text(AF_TITLE, 18, 62, tx, b, 130, 0); else aui_text(AF_BIG, 20, 66, tx, b, 130, 0);
-    if (charger_inserted()) aui_text(AF_SMALLR, 146, 40, hi, bat >= 100 ? "FULL" : "CHARGING", 80, 2);
+    if (charger_inserted()) aui_text(AF_SMALLR, 146, 40, hi, charge_held() ? "HOLDING" : bat >= 100 ? "FULL" : "CHARGING", 80, 2);
     aui_text(AF_SMALLR, 174, 40, lo, "STORAGE", 90, 0);
     gb(c, sizeof(c), fr);
     aui_text(v2 ? AF_BIG : AF_BIG, 174, 57, tx, c, 90, 0);
@@ -587,15 +598,15 @@ void x_stats(void *media)
 
 /* ------------------------------------------------ connected to a computer ----
  * Nothing here reads the drive: it belongs to the computer right now. */
-struct usb_look { unsigned line, dim, c1, c2, text, sub; int title; };
+struct usb_look { unsigned line, dim, c1, c2, text, sub; };
 static void usb_look(struct usb_look *k)
 {
-    static const struct usb_look v1 = { 0xe9ecff, 0x262a55, 0x7b5cff, 0x2fb4ff, 0xffffff, 0xaab0da, AF_RETRO },
-        v2 = { 0xe8fbff, 0x1d3157, CY, YE, 0xffffff, 0x9fc0ea, AF_TITLE },
-        noc = { CRM, 0x43291e, EMB, 0xffd9b8, CRM, DIM, AF_BIG };
+    static const struct usb_look v1 = { 0xe9ecff, 0x262a55, 0x7b5cff, 0x2fb4ff, 0xffffff, 0xaab0da },
+        v2 = { 0xe8fbff, 0x1d3157, CY, YE, 0xffffff, 0x9fc0ea },
+        noc = { CRM, 0x43291e, EMB, 0xffd9b8, CRM, DIM };
     *k = XT == XT_V2 ? v2 : XT == XT_NOC ? noc : v1;
 }
-#define UY 78                                              /* the moving strip */
+#define UY 60                                              /* the moving strip */
 #define UH 72
 #define UX 96
 #define UW 116
@@ -623,13 +634,16 @@ static void usb_stream(const struct usb_look *k, long t)
 }
 static void usb_draw(bool full, bool ej, int pct)
 {
-    static bool said;                      /* the title already says "safe" */
+    static bool said;                      /* "Safe to unplug" is already up */
     struct usb_look k;
     usb_look(&k);
     lcd_set_viewport(NULL);
     lcd_set_drawmode(DRMODE_SOLID);
     bool safe = ej && pct >= 990;
+    static int shown;                      /* keep the battery up to date */
+    int now = battery_level() * 2 + charge_held();
     if (full) said = false;
+    if (now != shown) { shown = now; full = true; }
     if (safe && !said) { full = true; said = true; }
     if (full)
     {
@@ -658,7 +672,7 @@ static void usb_draw(bool full, bool ej, int pct)
         lcd_update_rect(UX, UY, UW, UH);
         return;
     }
-    int bat = battery_level(), bw = 96, bx = 112, by = 200;
+    int bat = battery_level(), bw = 96, bx = 112, by = 188;
     if (XT == XT_V2)
     {
         cut_line(10, 10, 300, 220, 14, 0x2f86a8);
@@ -671,20 +685,22 @@ static void usb_draw(bool full, bool ej, int pct)
         if (bat > 4) o_round(bx, by, bat * bw / 100, 9, 4, k.c1, k.c2);
     }
     lcd_bitmap(aui_fb, 0, 0, LCD_WIDTH, LCD_HEIGHT);
-    int th_ = aui_font_h(k.title);
-    aui_text(k.title, 160, 44 - th_ / 2, k.text, safe ? "Safe to unplug" : ej ? "Finishing up" : "Connected", 292, 1);
-    aui_text(AF_MED, 160, 160, k.text, safe ? "You can unplug your iPod now." : ej ? "Hang on, almost done." : "Add or change your music now.", 292, 1);
-    aui_text(AF_SMALLR, 160, 179, k.sub, ej ? "" : "Eject it on the computer before you unplug.", 292, 1);
+    /* no title: the picture says it's connected */
+    if (ej) aui_text(AF_BIG, 160, 150, k.text, safe ? "Safe to unplug" : "Almost done", 292, 1);
+    else aui_text(AF_SMALL, 160, 154, k.text, "Eject before you unplug", 292, 1);
     char b[24];
-    snprintf(b, sizeof(b), bat >= 100 ? "Charged" : "Charging  %d%%", bat);
-    aui_text(AF_SMALLR, 160, 213, k.sub, b, 200, 1);
+    charge_words(b, sizeof(b));
+    aui_text(AF_SMALLR, 160, 202, k.sub, b, 200, 1);
     lcd_update();
 }
 static bool mine(void) { return asher_layout == 0; }       /* the other looks have their own */
 bool x_usbs_on(void) { return mine() || ORIG(bool (*)(void), t_usbon)(); }
 void x_usbs_draw(bool full)
 {
-    if (mine()) usb_draw(full, false, 0); else ORIG(void (*)(bool), t_usbdraw)(full);
+    if (mine()) { usb_draw(full, false, 0); return; }
+    usb_words = true;
+    ORIG(void (*)(bool), t_usbdraw)(full);
+    usb_words = false;
 }
 void x_usbs_eject(bool full, int pct)
 {
