@@ -64,6 +64,7 @@ struct eqp { const char *name; int precut; struct { int type, cutoff, q, gain; }
 extern struct eqp eqps[];
 
 int  aui_font(int which);
+void pcmbuf_update_volume(void);
 int  playback_current_aa_hid(int slot);
 bool tagcache_fill_tags(struct mp3entry *id3, const char *file);
 int  lib_ready_orig(void);

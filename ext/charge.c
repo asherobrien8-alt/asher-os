@@ -48,6 +48,7 @@ void x_maxcurrent(int ma)
 unsigned int x_power_inputs(void)
 {
     unsigned int in = power_input_status();
+    skip_settle();
     long now = current_tick;
     if (next && TIME_BEFORE(now, next)) return in;
     next = now + HZ;

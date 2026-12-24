@@ -580,6 +580,7 @@ bool x_home_woke(void)                     /* also when the song changes, and fo
     static long next;
     bool r = aui_woke();
     charge_save();
+    skip_log();
     if (charge_news()) { splashf(HZ * 5 / 2, "Charging paused"); r = true; }
     if (XT && song_mark() != home_song) r = true;
     if (XT == XT_NOC && (audio_status() & (AUDIO_STATUS_PLAY | AUDIO_STATUS_PAUSE)) == AUDIO_STATUS_PLAY

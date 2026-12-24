@@ -4,11 +4,17 @@
  * it stops the old song, and for up to a second reports the old song again.
  * So every skip notes the song it leads to, and until the player has really
  * got there the screens are told about that one. The player itself, seeking
- * and accessories keep getting the plain truth. */
+ * and accessories keep getting the plain truth.
+ *
+ * The sound: the player lets the old song play on from memory until it has
+ * done its chores and is about to start the next one. So the old song fades
+ * out (0.03 s) as the skip is made, and the processor runs at full speed
+ * until the new one plays. */
 #include "ext.h"
 #include "ext_int.h"
 #include "playlist.h"
 #include "albumart.h"
+#include "pcm_mixer.h"
 
 static struct mp3entry coming;             /* the song a skip leads to */
 static char leaving[MAX_PATH];
@@ -18,6 +24,73 @@ static int cover = -1;                     /* its cover, if that's loaded alread
 
 static const char *base(const char *p) { const char *s = strrchr(p, '/'); return s ? s + 1 : p; }
 static struct mp3entry *now_playing(void) { return ORIG(struct mp3entry *(*)(void), t_curtrack)(); }
+
+static volatile bool quiet, fast;
+static volatile long quick;                /* when the last skip was made */
+
+/* how long each step of a skip took, for looking into: skiptime.txt */
+static volatile short tm[16][5];
+static volatile int tn;
+static volatile bool tnew;
+static void mark(int i)
+{
+    if (!quick || !tn) return;
+    volatile short *t = tm[(tn - 1) & 15];
+    if (!t[i]) t[i] = MAX(1, MIN(30000, current_tick - quick));
+}
+void skip_log(void)                        /* from the main screen */
+{
+    if (!tnew || TIME_BEFORE(current_tick, quick + 5 * HZ)) return;
+    tnew = false;
+    int fd = open("/.rockbox/asher/skiptime.txt", O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    if (fd < 0) return;
+    char b[120];
+    strlcpy(b, "1/100 s after the button: begun, codec stopped, old sound cut, codec started, new sound\n", sizeof(b));
+    write(fd, b, strlen(b));
+    for (int i = MAX(0, tn - 16); i < tn; i++)
+    {
+        volatile short *t = tm[i & 15];
+        snprintf(b, sizeof(b), "%d %d %d %d %d\n", t[0], t[1], t[2], t[3], t[4]);
+        write(fd, b, strlen(b));
+    }
+    close(fd);
+}
+static void amp(int quarters) { mixer_channel_set_amplitude(PCM_MIXER_CHAN_PLAYBACK, MIX_AMP_UNITY / 4 * quarters); }
+static void hush(void)
+{
+    if ((audio_status() & (AUDIO_STATUS_PLAY | AUDIO_STATUS_PAUSE)) == AUDIO_STATUS_PLAY
+        && (global_settings.crossfade == 0 || global_settings.crossfade == 1))       /* off, or only between songs */
+    {
+        if (!quiet) for (int i = 3; i > 0; i--) { amp(i); sleep(1); }
+        quiet = true;
+        amp(0);
+    }
+    if (!fast) { fast = true; cpu_boost(true); }
+}
+void skip_settle(void)                     /* from the power thread, twice a second */
+{
+    if (quiet && TIME_AFTER(current_tick, quick + 3 * HZ)) { quiet = false; pcmbuf_update_volume(); }
+    if (fast && TIME_AFTER(current_tick, quick + 2 * HZ)) { fast = false; cpu_boost(false); }
+}
+/* in the player's own thread */
+bool x_halt(bool stop)
+{
+    if (stop) mark(0);
+    bool r = ORIG(bool (*)(bool), t_halt)(stop);
+    if (stop) mark(1);
+    return r;
+}
+void x_play_stop(void)                     /* the old song is thrown away: sound back on */
+{
+    ORIG(void (*)(void), t_playstop)();
+    if (quiet && !skip_offset) { mark(2); quiet = false; pcmbuf_update_volume(); }
+}
+void x_codec_go(void) { mark(3); ORIG(void (*)(void), t_codecgo)(); }
+void x_play_start(void)
+{
+    ORIG(void (*)(void), t_playstart)();
+    if (!quiet) mark(4);
+}
 
 /* skipping again before the last skip is done: count from the song it leads to */
 static int from_here(void)
@@ -42,6 +115,14 @@ void x_skip(int offset)
         struct mp3entry *id3 = now_playing();
         if (!on) strlcpy(leaving, id3 ? id3->path : "", sizeof(leaving));
         had = playback_current_aa_hid(aa_slot);
+    }
+    if (ok)
+    {
+        hush();
+        quick = current_tick;
+        volatile short *t = tm[tn++ & 15];
+        for (int i = 0; i < 5; i++) t[i] = 0;
+        tnew = true;
     }
     ORIG(void (*)(int), t_skip)(offset);
     if (!ok) return;

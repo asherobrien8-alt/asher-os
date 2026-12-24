@@ -5,7 +5,7 @@ enum { XT_NONE, XT_V2, XT_NOC };
 extern int xt_sel;
 #define XT (asher_layout == 0 ? xt_sel : 0)
 extern unsigned t_theme[], t_text[], t_textw[], t_fonth[], t_round[], t_vgrad[], t_bar[], t_bartext[],
-                t_loading[], t_ticks[], t_usbdraw[], t_usbej[], t_usbon[], t_homedraw[], t_spritec[], t_present[], t_maxcur[], t_bolt[], t_backdrop[], t_curtrack[], t_skip[];
+                t_loading[], t_ticks[], t_usbdraw[], t_usbej[], t_usbon[], t_homedraw[], t_spritec[], t_present[], t_maxcur[], t_bolt[], t_backdrop[], t_curtrack[], t_skip[], t_halt[], t_playstop[], t_playstart[], t_codecgo[];
 #define ORIG(type, t) ((type)(void *)(t))
 
 const struct aui_theme *x_theme(void);
@@ -35,6 +35,12 @@ void themes_start(void);
 void x_skip(int offset);
 struct mp3entry *x_current_track(void);
 int x_cover(int slot);
+bool x_halt(bool stop);
+void x_play_stop(void);
+void x_play_start(void);
+void x_codec_go(void);
+void skip_settle(void);
+void skip_log(void);
 void pop_fonts(void);
 void x_pop_layout(void);
 void x_pop_draw(void);
