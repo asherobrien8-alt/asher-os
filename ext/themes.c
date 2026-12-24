@@ -1,4 +1,4 @@
-/* Retro V2 (the wallpaper with smoked glass and white on top) and Nocturne (after the Nocturne app), the
+/* Mirage (the wallpaper with smoked glass and white on top) and Nocturne (after the Nocturne app), the
  * Connected screens, and the Theme menu.
  * Both are Retro as far as the firmware knows (asher_layout 0); everything
  * that looks different comes from here. Colours never carry meaning on
@@ -6,22 +6,23 @@
 #include "ext.h"
 #include "ext_int.h"
 #include "gen.h"
+#include "gen_words.h"
 
 const short *const sin_tab = sin_t;
 int xt_sel;
 
-#define ICE  0x9cc0ff                      /* Retro V2: bars and marks */
+#define ICE  0x9cc0ff                      /* Mirage: bars and marks */
 #define SNOW 0xf5f6fb                      /* picked things */
 #define MIST 0xb4b9c8
 #define INK  0x0d0e14
 #define SMOKE 0x0c0d13
 #define EMB  0xff9e5c
 #define CRM  0xfff2e6
-#define DIM  0xb39a8a
+#define DIM  0xf5a56c                      /* Nocturne's fancy italic words */
 
 static const struct aui_theme th[2] = {
     { false, true,  0x0d0e14, 0x12131b, 0xf5f6fb, MIST, ICE, 0x69718a, 0x50576e, 0xffffff, 0x1a1c26, 0x3a3e4c, false },
-    { false, false, 0x0e0806, 0x0a0504, CRM, DIM, EMB, 0xffb27a, 0xe8743a, CRM, 0x1f130f, 0x3a2820, false },
+    { false, false, 0x0e0806, 0x0a0504, CRM, DIM, 0xffbe8c, 0xffb27a, 0xe8743a, CRM, 0x1f130f, 0x3a2820, false },
 };
 const struct aui_theme *x_theme(void)
 {
@@ -103,6 +104,47 @@ static void glass(int x, int y, int w, int h, int r, int keep, unsigned tint, un
             if (rim && k2) blend(p, edge, (rim * cov >> 8) * k2 >> 8);
         }
     }
+}
+#define NOEDGE 0x1000000
+/* a solid rounded box with a thin edge, onto any picture the size of the screen; 'fill' dots of it in the first colour */
+static void round_fill(fb_data *to, int x, int y, int w, int h, int r, int fill, unsigned c1, unsigned c2, unsigned edge)
+{
+    for (int j = 0; j < h; j++)
+    {
+        int dy = j < r ? 2 * (r - j) - 1 : j >= h - r ? 2 * (j - (h - r)) + 1 : 0;
+        fb_data *p = &to[(y + j) * LCD_WIDTH + x];
+        for (int i = 0; i < w; i++, p++)
+        {
+            int dx = i < r ? 2 * (r - i) - 1 : i >= w - r ? 2 * (i - (w - r)) + 1 : 0, cov = 256, rim = 0;
+            if (dx && dy)
+            {
+                int in = (4 * r * r - dx * dx - dy * dy) * 64 / r;
+                cov = MIN(256, MAX(0, in + 128));
+                rim = in < 384 ? MIN(256, 384 - in) : 0;
+            }
+            else if (j == 0 || j == h - 1 || i == 0 || i == w - 1) rim = 256;
+            unsigned c = i < fill ? c1 : c2;
+            blend(p, rim && edge != NOEDGE ? mix(c, edge, rim) : c, cov);
+        }
+    }
+}
+void round_on(fb_data *to, int x, int y, int w, int h, int r, unsigned c, unsigned edge)
+{ round_fill(to, x, y, w, h, r, w, c, c, edge); }
+/* the battery: a pill with the number in it (drawn by battery_num() once the picture is up) */
+#define BX 283
+#define BY 7
+/* next to it: a bolt while it charges, a plug while the charge limit holds it */
+static void power_sign(int x, int y, unsigned c)
+{
+    static const unsigned char plug[9] = { 0x24, 0x24, 0x7e, 0x7e, 0x7e, 0x3c, 0x18, 0x18, 0x18 }, spark[9] = { 0x0c, 0x18, 0x18, 0x30, 0x7e, 0x0c, 0x18, 0x18, 0x30 };
+    const unsigned char *m = charge_held() ? plug : spark;
+    for (int j = 0; j < 9; j++) for (int i = 0; i < 8; i++) if (m[j] & (0x80 >> i)) aui_fill(x + i, y + j, 1, 1, c);
+}
+static void battery_pill(int bat, unsigned full, unsigned empty)
+{
+    unsigned c = bat <= 20 ? 0xffc14d : full;
+    round_fill(aui_fb, BX, BY, 29, 15, 5, bat >= 98 ? 29 : MAX(2, bat * 29 / 100), c, empty, NOEDGE);
+    aui_fill(BX + 30, BY + 5, 2, 5, bat >= 98 ? c : empty);
 }
 /* darker towards an edge of the screen, so words can be read over a picture */
 static void shade(int y0, int y1, int k0, int k1)
@@ -194,7 +236,8 @@ static void make_noc(unsigned c)
     for (int y = 0; y < LCD_HEIGHT; y++)
         for (int x = 0; x < LCD_WIDTH; x++)
         {
-            int r = 15, g = 9, b = 7, dx = x - 262, dy = y - 62, d = 74000 - (dx * dx + dy * dy);
+            int top = y < 170 ? (170 - y) * (170 - y) >> 8 : 0;      /* light from above, as in the app */
+            int r = 17 + (cr * top >> 10), g = 10 + (cg * top >> 10), b = 8 + (cb * top >> 10), dx = x - 262, dy = y - 62, d = 74000 - (dx * dx + dy * dy);
             if (d > 0) { d = d / 74 * (d / 74) >> 10; d = d * d >> 10; r += d * cr * 5 >> 14; g += d * cg * 5 >> 14; b += d * cb * 5 >> 14; }
             dx = x + 30; dy = y - 270; d = 40000 - (dx * dx + dy * dy);
             if (d > 0) { d = d / 40 * (d / 40) >> 10; r += d * cr >> 14; g += d * cg >> 14; b += d * cb >> 14; }
@@ -263,7 +306,7 @@ static unsigned warm(unsigned c)
     int l = (r * 2 + g * 3 + b * 2) / 7;
     return ((unsigned)MIN(255, l * 5 / 4 + 4) << 16) | ((unsigned)(l * 3 / 4) << 8) | (l * 5 / 8);
 }
-/* and in Retro V2 they turn to smoke */
+/* and in Mirage they turn to smoke */
 static unsigned smoke(unsigned c)
 {
     int r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
@@ -307,6 +350,11 @@ void x_text(int font, int x, int y, unsigned rgb, const char *s, int maxw, int a
         if (!strcmp(s, "USB CONNECTED")) s = "EJECT TO UNPLUG";
         else if (strstr(s, "EJECT BEFORE DISC")) return;
     }
+    if (XT == XT_NOC && font == AF_SMALLR && rgb != EMB && rgb != DIM)     /* the firmware's cool greys */
+    {
+        int r = (rgb >> 16) & 255, b = rgb & 255;
+        if (b + 6 >= r && r < 0xf4) rgb = r < 0x70 ? 0x9a6443 : DIM;
+    }
     char hold[24];
     if (s && s[0] == 'C' && charge_held() && (!strncmp(s, "Charging", 8) || !strncmp(s, "Charged", 7)))
     {
@@ -319,6 +367,21 @@ int x_text_w(int font, const char *s) { return ORIG(int (*)(int, const char *), 
 int x_font_h(int font) { return ORIG(int (*)(int), t_fonth)(face(font)); }
 
 /* no cover: a drawn note instead of the old glossy picture */
+/* Nocturne's look: a thick word and, next to it, a fancy one in the other colour */
+static int asc(int f) { return f == AF_TITLE ? 37 : f == AF_BIG ? 14 : f == AF_MED ? 11 : f == AF_SMALLR ? 13 : 10; }
+static void raw(int f, int x, int y, unsigned c, const char *t, int w)
+{ ORIG(void (*)(int, int, int, unsigned, const char *, int, int), t_text)(f, x, y, c, t, w, 0); }
+static int raw_w(int f, const char *t) { return ORIG(int (*)(int, const char *), t_textw)(f, t); }
+/* the large fancy words are pictures: they go in before aui_present(), next to where text 'a' will be */
+static void word(int n, int x, int y, int f, const char *a, unsigned c)
+{ mask_draw(words[n].m, words[n].w, WORD_H, x + raw_w(f, a) + 4, y + asc(f) - WORD_BASE, c, 256, 1); }
+static void pair(int x, int y, int f1, unsigned c1, const char *a, int f2, unsigned c2, const char *b, bool mid)
+{
+    int gap = f1 == AF_TITLE || f1 == AF_BIG ? 6 : 5, w1 = raw_w(f1, a), w2 = raw_w(f2, b);
+    if (mid) x -= (w1 + gap + w2) / 2;
+    raw(f1, x, y, c1, a, w1 + 2);
+    raw(f2, x + w1 + gap, y + asc(f1) - asc(f2), c2, b, w2 + 4);
+}
 bool x_sprite_c(int id, int cx, int cy)
 {
     if (XT && id == SPR_NOTE)
@@ -349,7 +412,6 @@ void x_bolt(void (*rect)(int, int, int, int, unsigned), int x, int y)
     rect(x - 1, y - 1, 9, 10, 0x101010);
     rect(x, y, 2, 8, 0xffffff); rect(x + 5, y, 2, 8, 0xffffff);
 }
-static void bolt(int x, int y) { aui_bolt(aui_fill, x, y); }
 
 void x_topbar(void)
 {
@@ -359,24 +421,20 @@ void x_topbar(void)
     if (XT == XT_V2)
     {
         shade(0, 34, 10, 32);
-        o_round(280, 8, 31, 13, 5, 0x9a9fae, 0x9a9fae);
-        o_round(281, 9, 29, 11, 4, 0x14151c, 0x14151c);
-        aui_fill(312, 12, 2, 5, 0x9a9fae);
-        if (bat >= 0) { int f = MAX(4, bat * 27 / 100); o_round(282, 10, f, 9, 3, bat <= 20 ? 0xffd36a : SNOW, bat <= 20 ? 0xffd36a : SNOW); }
-        if (ch) bolt(292, 10);
-        int x = 228;
+        if (bat >= 0) battery_pill(bat, 0xffffff, 0x8d92a2);
+        int x = BX - 11;
+        if (ch) { power_sign(x - 1, 10, SNOW); x -= 6; } else x += 1;
+        x -= 9;
         if (st) { glyph_play(x, 9, st == 1, SNOW); x -= 15; }
         if (lock) { glyph_lock(x, 9, SNOW, INK); x -= 15; }
         if (sleep_on) corner_mark(x - 2, 8, SNOW);
         return;
     }
-    o_round(287, 9, 24, 12, 4, 0x6e5a4e, 0x6e5a4e);
-    o_round(288, 10, 22, 10, 3, 0x1a100c, 0x1a100c);
-    aui_fill(312, 13, 2, 4, 0x6e5a4e);
-    if (bat >= 0) o_round(289, 11, MAX(3, bat * 20 / 100), 8, 2, bat <= 20 ? 0xffd36a : CRM, bat <= 20 ? 0xffd36a : CRM);
-    if (ch) bolt(296, 11);
-    int x = 240;
-    if (st) { glyph_play(x, 10, st == 1, EMB); x -= 15; }
+    if (bat >= 0) battery_pill(bat, CRM, 0x9c7f6e);
+    int x = BX - 11;
+    if (ch) { power_sign(x - 1, 10, EMB); x -= 6; } else x += 1;
+    x -= 9;
+    if (st) { glyph_play(x, 9, st == 1, EMB); x -= 15; }
     if (lock) { glyph_lock(x, 9, EMB, 0x1a100c); x -= 15; }
     if (sleep_on) corner_mark(x - 2, 8, EMB);
 }
@@ -394,12 +452,20 @@ void x_topbar_text(const char *title)
         int th = aui_font_h(AF_SMALL);
         aui_text(AF_SMALL, 10, (30 - th) / 2, 0xffffff, b, 90, 0);
         if (title && *title) aui_text(AF_MED, 158, (30 - aui_font_h(AF_MED)) / 2, 0xffffff, title, 126, 1);
-        if (bat >= 0) { snprintf(b, sizeof(b), "%d%%", bat); aui_text(AF_SMALL, 275, (30 - th) / 2, 0xffffff, b, 40, 2); }
+        if (bat >= 0) { snprintf(b, sizeof(b), "%d", bat); aui_text(AF_SMALL, BX + 14, BY + (16 - th) / 2, INK, b, 40, 1); }
         return;
     }
     if (!home_bar) aui_text(AF_SMALL, 12, (30 - aui_font_h(AF_SMALL)) / 2, CRM, b, 84, 0);
-    if (title && *title) aui_text(AF_MED, 160, (30 - aui_font_h(AF_MED)) / 2, CRM, title, 140, 1);
-    if (bat >= 0) { snprintf(b, sizeof(b), "%d%%", bat); aui_text(AF_SMALLR, 282, (30 - aui_font_h(AF_SMALLR)) / 2, DIM, b, 40, 2); }
+    if (title && *title)
+    {
+        char t[64];
+        strlcpy(t, title, sizeof(t));
+        char *sp = strrchr(t, ' ');
+        if (sp) *sp++ = 0;
+        if (sp && *sp && raw_w(AF_MED, t) + raw_w(AF_SMALLR, sp) + 5 <= 140) pair(158, 9, AF_MED, CRM, t, AF_SMALLR, EMB, sp, true);
+        else aui_text(AF_MED, 158, 9, CRM, title, 140, 1);
+    }
+    if (bat >= 0) { snprintf(b, sizeof(b), "%d", bat); aui_text(AF_SMALL, BX + 15, BY + 2, 0x24110a, b, 40, 1); }
 }
 
 /* ------------------------------------------------ main screen ---- */
@@ -467,21 +533,36 @@ static void home_noc(int sel)
     else mask_draw(ic_moon, 96, 96, ax + 10, ay + 14, CRM, 235, 1);
     for (int i = 0; i < 4; i++)
         if (i == sel) { o_round(10, 116 + i * 29, 164, 28, 10, 0x4a2c1f, 0x33201a); o_round(15, 122 + i * 29, 3, 16, 1, EMB, EMB); }
-    aui_present();
     char b[40];
     struct tm *tm = get_time();
     aui_time_str(b, sizeof(b));
     char *sp = strchr(b, ' ');
-    if (sp) *sp = 0;
-    aui_text(AF_TITLE, 20, 26, CRM, b, 160, 0);
-    snprintf(b, sizeof(b), "%s, %s %d", dayl[tm->tm_wday % 7], mons[tm->tm_mon % 12], tm->tm_mday);
-    aui_text(AF_SMALL, 22, 88, EMB, b, 160, 0);
-    int fh = aui_font_h(AF_BIG);
-    for (int i = 0; i < 4; i++) aui_text(AF_BIG, 26, 116 + i * 29 + (28 - fh) / 2, i == sel ? CRM : 0xbfa898, items[i], 146, 0);
+    if (sp) { *sp++ = 0; word(*sp == 'A' || *sp == 'a' ? W_AM : W_PM, 18, 32, AF_TITLE, b, EMB); }
+    word(W_PLAYING, 26, 116 + 3 * 29 + 6, AF_BIG, "Now", sel == 3 ? EMB : 0xb87850);
+    aui_present();
+    raw(AF_TITLE, 18, 32, CRM, b, 170);
+    snprintf(b, sizeof(b), "%s %d", mons[tm->tm_mon % 12], tm->tm_mday);
+    pair(20, 87, AF_MED, CRM, dayl[tm->tm_wday % 7], AF_SMALLR, EMB, b, false);
+    int ar, al, ns = lib_songs(&ar, &al);
+    for (int i = 0; i < 4; i++)
+    {
+        int y = 116 + i * 29 + 6;
+        unsigned c = i == sel ? CRM : 0xc4afa0;
+        if (i == 3) { raw(AF_BIG, 26, y, c, "Now", 60); continue; }
+        b[0] = 0;
+        if (i == sel)                      /* the one you're on says a little more */
+        {
+            if (i == 0 && ns) { char n[16]; commas(n, sizeof(n), ns); snprintf(b, sizeof(b), "%s songs", n); }
+            else if (i == 0) strlcpy(b, "your library", sizeof(b));
+            else if (i == 1) strlcpy(b, "your way", sizeof(b));
+            else snprintf(b, sizeof(b), "%d%% battery", battery_level());
+        }
+        if (b[0]) pair(26, y, AF_BIG, c, items[i], AF_SMALLR, EMB, b, false); else raw(AF_BIG, 26, y, c, items[i], 146);
+    }
     if (on)
     {
         aui_marquee(AF_SMALL, ax, ay + as + 8, CRM, aui_song_title(id3), as);
-        aui_text(AF_SMALLR, ax, ay + as + 25, DIM, id3->artist ? id3->artist : "", as, 0);
+        aui_text(AF_SMALLR, ax, ay + as + 23, EMB, id3->artist ? id3->artist : "", as, 0);
     }
     aui_topbar_text("");
     home_bar = false;
@@ -499,7 +580,7 @@ bool x_home_woke(void)                     /* also when the song changes, and fo
     static long next;
     bool r = aui_woke();
     charge_save();
-    if (charge_news()) { splashf(HZ * 5 / 2, "Battery at %d%%, charging paused", battery_level()); r = true; }
+    if (charge_news()) { splashf(HZ * 5 / 2, "Charging paused"); r = true; }
     if (XT && song_mark() != home_song) r = true;
     if (XT == XT_NOC && (audio_status() & (AUDIO_STATUS_PLAY | AUDIO_STATUS_PAUSE)) == AUDIO_STATUS_PLAY
         && (!next || TIME_AFTER(current_tick, next))) { next = current_tick + 2 * HZ; r = true; }
@@ -594,35 +675,41 @@ void x_stats(void *media)
         int w = (int)(250LL * el / len);
         aui_fill(18, 227, 250, 2, tr); aui_fill(18, 227, w, 2, hi);
     }
-    aui_present();
     char b[48], c[24];
-    const int up = v2 ? 43 : 40;
-    aui_text(AF_SMALLR, 18, up, lo, "BATTERY", 100, 0);
-    snprintf(b, sizeof(b), "%d%%", bat);
-    if (v2) aui_text(AF_TITLE, 18, 60, tx, b, 130, 0); else aui_text(AF_BIG, 20, 66, tx, b, 130, 0);
-    if (charger_inserted()) aui_text(AF_SMALLR, 146, up, hi, charge_held() ? "HOLDING" : bat >= 100 ? "FULL" : "CHARGING", 80, 2);
-    aui_text(AF_SMALLR, 174, up, lo, "STORAGE", 90, 0);
     gb(c, sizeof(c), fr);
-    aui_text(AF_BIG, 174, v2 ? 60 : 57, tx, c, 90, 0);
-    { char t[16]; gb(t, sizeof(t), size); snprintf(b, sizeof(b), "GB free of %s", t); }
-    aui_text(AF_SMALLR, 174, v2 ? 80 : 79, lo, b, 130, 0);
-    static const char *const nm[3] = { "SONGS", "ARTISTS", "ALBUMS" };
+    if (!v2)
+    {
+        snprintf(b, sizeof(b), "%d", bat);
+        word(W_PCT, 19, 56, AF_TITLE, b, EMB); word(W_GBFREE, 174, 61, AF_BIG, c, EMB);
+    }
+    aui_present();
+    const int up = v2 ? 43 : 40;
+    aui_text(AF_SMALLR, 18, up, lo, v2 ? "BATTERY" : "Battery", 100, 0);
+    snprintf(b, sizeof(b), "%d%%", bat);
+    if (v2) aui_text(AF_TITLE, 18, 60, tx, b, 130, 0);
+    else { snprintf(b, sizeof(b), "%d", bat); raw(AF_TITLE, 19, 56, tx, b, 110); }
+    if (charger_inserted()) aui_text(AF_SMALLR, 146, up, hi, charge_held() ? v2 ? "HOLDING" : "holding" : bat >= 100 ? v2 ? "FULL" : "full" : v2 ? "CHARGING" : "charging", 80, 2);
+    aui_text(AF_SMALLR, 174, up, lo, v2 ? "STORAGE" : "Storage", 90, 0);
+    if (v2) aui_text(AF_BIG, 174, 60, tx, c, 90, 0); else raw(AF_BIG, 174, 61, tx, c, 60);
+    { char t[16]; gb(t, sizeof(t), size); snprintf(b, sizeof(b), v2 ? "GB free of %s" : "out of %s", t); }
+    aui_text(AF_SMALLR, 174, 80, lo, b, 130, 0);
+    static const char *const nm[2][3] = { { "songs", "artists", "albums" }, { "SONGS", "ARTISTS", "ALBUMS" } };
     int v[3] = { ns, ar, al };
     for (int i = 0; i < 3; i++)
     {
         int cx = 56 + i * 104;
         if (v[i]) commas(b, sizeof(b), v[i]); else strlcpy(b, "--", sizeof(b));
-        aui_text(AF_BIG, cx, 131, tx, b, 88, 1);
-        aui_text(AF_SMALLR, cx, 157, lo, nm[i], 88, 1);
+        aui_text(AF_BIG, cx, v2 ? 131 : 136, tx, b, 88, 1);
+        aui_text(AF_SMALLR, cx, 157, lo, nm[v2][i], 88, 1);
     }
-    aui_text(AF_SMALLR, 18, v2 ? 194 : 192, lo, on ? "NOW PLAYING" : "THE MOON TONIGHT", 200, 0);
+    aui_text(AF_SMALLR, 18, v2 ? 194 : 189, lo, on ? v2 ? "NOW PLAYING" : "Now playing" : v2 ? "THE MOON TONIGHT" : "The moon tonight", 200, 0);
     if (on)
     {
         snprintf(b, sizeof(b), "%s", aui_song_title(id3));
         aui_marquee(AF_SMALL, 18, v2 ? 209 : 207, tx, b, 250);
     }
     else aui_text(AF_MED, 18, 207, tx, moons[ph], 250, 0);
-    aui_topbar_text("Stats");
+    aui_topbar_text(v2 ? "Stats" : "Your Stats");
     aui_update();
 }
 
@@ -705,9 +792,17 @@ static void usb_draw(bool full, bool ej, int pct)
     int bat = battery_level(), bw = 96, bx = 112, by = 188;
     o_round(bx, by, bw, 9, 4, k.dim, k.dim);
     if (bat > 4) o_round(bx, by, bat * bw / 100, 9, 4, k.c1, k.c2);
+    const char *ejw = safe ? "Safe" : "Almost";
+    int ejn = safe ? W_UNPLUG : W_DONE, ejx = 0;
+    if (ej && XT == XT_NOC) { ejx = 160 - (raw_w(AF_BIG, ejw) + 4 + words[ejn].w) / 2; word(ejn, ejx, 150, AF_BIG, ejw, EMB); }
     lcd_bitmap(aui_fb, 0, 0, LCD_WIDTH, LCD_HEIGHT);
     /* no title: the picture says it's connected */
-    if (ej) aui_text(AF_BIG, 160, 150, k.text, safe ? "Safe to unplug" : "Almost done", 292, 1);
+    if (XT == XT_NOC)
+    {
+        if (ej) raw(AF_BIG, ejx, 150, CRM, ejw, 90);
+        else pair(160, 152, AF_MED, CRM, "Eject", AF_SMALLR, EMB, "before you unplug", true);
+    }
+    else if (ej) aui_text(AF_BIG, 160, 150, k.text, safe ? "Safe to unplug" : "Almost done", 292, 1);
     else aui_text(AF_SMALL, 160, 154, k.text, "Eject before you unplug", 292, 1);
     char b[24];
     charge_words(b, sizeof(b));
@@ -733,8 +828,8 @@ void x_usbs_eject(bool full, int pct)
 static const char *o_font[7], *o_file, *o_name;
 static const char *const n_font[2][7] = {
     { "20-Figtree-Bold", "16-Figtree-Bold", "14-Figtree-SemiBold", "13-Figtree-Medium", "20-Asher-Retro", "10-Asher-Retro", "29-Figtree-Bold" },
-    { "20-NunitoSans-Bold", "16-NunitoSans-Bold", "14-NunitoSans-Bold", "13-NunitoSans-SemiBold", "20-Asher-Retro", "10-Asher-Retro", "46-NunitoSans-Light" } };
-static const char *const n_file[2] = { "retrov2", "nocturne" }, *const n_name[2] = { "Retro V2", "Nocturne" };
+    { "19-ArchivoBlack", "15-ArchivoBlack", "13-Archivo-Bold", "16-Fraunces-Italic", "20-Asher-Retro", "10-Asher-Retro", "50-ArchivoBlack" } };
+static const char *const n_file[2] = { "retrov2", "nocturne" }, *const n_name[2] = { "Mirage", "Nocturne" };
 
 static bool have(int n)                    /* its files are on the iPod */
 {
@@ -753,6 +848,7 @@ static void use(int n)
     static unsigned chev;                  /* the grey of a list's > marks */
     if (!chev) chev = list_chevron;
     list_chevron = n == XT_V2 ? 0x868b9a : n == XT_NOC ? 0x8a6f60 : chev;
+    pop_fonts();
     xfonts[0x98 / 4] = -1;                 /* the fonts have to be looked at again */
 }
 static int pick(int v)
@@ -767,7 +863,7 @@ static int pick(int v)
 static int which(void) { return XT ? 4 + XT : asher_layout; }
 
 ASHER_CHOICE(ti0, "Retro", pick, 0, which, 0);
-ASHER_CHOICE(ti1, "Retro V2", pick, 5, which, 5);
+ASHER_CHOICE(ti1, "Mirage", pick, 5, which, 5);
 ASHER_CHOICE(ti2, "Nocturne", pick, 6, which, 6);
 ASHER_CHOICE(ti3, "Original", pick, 1, which, 1);
 ASHER_CHOICE(ti4, "Dark", pick, 2, which, 2);
@@ -786,5 +882,5 @@ void themes_start(void)
     int fd = open(SAVE, O_RDONLY);
     if (fd >= 0) { if (read(fd, &c, 1) != 1) c = 0; close(fd); }
     int n = c == '1' ? XT_V2 : c == '2' ? XT_NOC : XT_NONE;
-    if (n && have(n)) use(n);
+    if (n && have(n)) use(n); else { pop_fonts(); xfonts[0x98 / 4] = -1; }
 }

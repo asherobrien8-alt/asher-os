@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds Asher OS 2.10.3 for the iPod Video from the 2.9.13 rockbox.ipod.
+# Builds Asher OS 2.10.4 for the iPod Video from the 2.9.13 rockbox.ipod.
 #   ./make.sh /path/to/2.9.13/rockbox.ipod out/rockbox.ipod
 # Needs: a configured iPod Video build tree in ../build/v55 (for the headers)
 # and the ARM compiler (see ../docs/BUILD.md).

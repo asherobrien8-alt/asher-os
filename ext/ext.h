@@ -25,6 +25,7 @@
 #include "timefuncs.h"
 #include "metadata.h"
 #include "lcd.h"
+#include "font.h"
 #include "asher/asher_ui.h"
 #include "asher/asher_check.h"
 
@@ -49,6 +50,9 @@ extern int asher_layout, asher_shufmode, home_vars[], pool_[], xfonts[];
 extern int *by_artist_p, *by_title_p;
 extern const char *font_names[], *anim_names[], *theme_files[], *theme_names[];
 extern fb_data lcd_fb[];                    /* what's on the screen right now */
+extern int aui_fonts[];                    /* the font each AF_ slot has now */
+extern char pop_text[], pop_line[4][64];   /* the pop-up that's up */
+extern int pop_n, pop_w, pop_h, pop_x, pop_y;
 extern bool sleep_on, wake_flag;
 extern long quiet_until;
 extern unsigned list_chevron;
@@ -57,6 +61,7 @@ extern const struct menu_item_ex *eq_menu_sub[], *theme_menu_sub[], *settings_su
 struct eqp { const char *name; int precut; struct { int type, cutoff, q, gain; } b[10]; };
 extern struct eqp eqps[];
 
+int  aui_font(int which);
 int  lib_ready_orig(void);
 int  list_run(struct lst *l);
 void songs_get(struct lst *, int, char *, size_t, char *, size_t);

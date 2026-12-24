@@ -55,7 +55,9 @@ unsigned int x_power_inputs(void)
     {
         static int gone;                   /* it looked like a pulled cable, or was one: three times is no accident */
         if (st == TRY && ++gone == 3) { works = -1; dirty = true; }
-        if (st != CHARGE || until) { go(CHARGE, 0); until = 0; }
+        /* full enough: keep the power off already, so that nothing goes in when the cable does */
+        bool ready = works > 0 && limit < 100 && battery_level() >= limit - 2;
+        if (ready ? st != HOLD : st != CHARGE || until) { go(ready ? HOLD : CHARGE, 0); until = 0; }
         told = false;
         return in;
     }
@@ -88,6 +90,7 @@ unsigned int x_power_inputs(void)
         if (bat >= limit - 2) go(HOLD, 0); else go(CHARGE, 300 * HZ);
         break;
     case HOLD:
+        if (!until) until = now;           /* it was ready before the cable went in */
         if (bat <= limit - 8) go(CHARGE, 300 * HZ);
         else if (bat >= 99 && TIME_AFTER(now, until + 90 * 60 * HZ))     /* it would be down by now */
         { works = -1; dirty = true; go(CHARGE, 0); }
@@ -99,7 +102,7 @@ unsigned int x_power_inputs(void)
 bool charge_held(void) { return st == REST || st == HOLD; }
 bool charge_news(void)                     /* it has just stopped: say so, once per time it's plugged in */
 {
-    if (!charge_held() || told) return false;
+    if (!charge_held() || told || !charger_inserted()) return false;
     told = true;
     return true;
 }

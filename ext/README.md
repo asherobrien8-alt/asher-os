@@ -8,11 +8,14 @@ held while the iPod starts, the iPod runs without it.
   Play in Order at the top of an artist's page.
 - `loader.c`: loading screens. Main screen icons open with the Stats animation at
   its own speed; anything else shows a click wheel with a light running round it.
-- `themes.c`: Retro V2 and Nocturne, the Connected screens, the Theme menu.
+- `themes.c`: Mirage and Nocturne, the Connected screens, the Theme menu.
 - `charge.c`: Settings > Charge Limit, which stops charging at 80 to 95 percent.
+- `popup.c`: system pop-ups; each theme has its own lettering and box.
 - `ext.c`: puts it all in place, plus the "CMF Buds + Rap" EQ preset.
 - `files/`: fonts, colours and status bars the two themes need.
 - `gen.py` makes `gen.h` (icons); `mksyms.py` makes `syms.ld` (addresses).
 - `make.sh` builds `ext.bin`. `emulator/` is for testing.
 
-Fonts: Figtree and Nunito Sans, all under the SIL Open Font License.
+`gen_words.py` and `fraunces.py` prepare Nocturne's italic.
+
+Fonts: Figtree, Archivo, Archivo Black, Fraunces, Righteous, Unbounded, Lexend, Sora, Outfit and Jersey 20, all under the SIL Open Font License.

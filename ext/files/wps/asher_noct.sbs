@@ -1,17 +1,15 @@
 # Asher OS status bar: Nocturne
-%Fl(2,14-NunitoSans-Bold.fnt)
-%Fl(3,13-NunitoSans-SemiBold.fnt)
-%Fl(4,16-NunitoSans-Bold.fnt)
+%Fl(2,13-Archivo-Bold.fnt)
+%Fl(4,15-ArchivoBlack.fnt)
 %X(back.bmp)
 %xl(p,playstate.bmp,0,0,2)
+%xl(b,batt.bmp,0,0,102)
 %Vi(-,6,32,308,-,1)
-%V(12,5,84,20,2)%Vf(fff2e6)
+%V(12,8,84,16,2)%Vf(fff2e6)
 %al%cl:%cM %cP
-%V(90,4,140,22,4)%Vf(fff2e6)
+%V(94,9,128,18,4)%Vf(fff2e6)
 %ac%?Lt<%Lt>
-%V(238,9,10,12,-)
+%V(262,8,10,12,-)
 %?mp<|%xd(p,2)|%xd(p,1)|%xd(p,2)|%xd(p,2)>
-%V(250,6,32,18,3)%Vf(b39a8a)
-%ar%bl%%
-%V(289,11,20,8,-)
-%bl(0,0,20,8,fill.bmp)
+%V(283,7,32,15,-)
+%xd(b,%bl)

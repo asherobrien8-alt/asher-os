@@ -15,7 +15,7 @@ def emit(n, a, t='unsigned char', out=out):
 def poly(c, p, close=True):
     c.move_to(*p[0]); [c.line_to(*q) for q in p[1:]]
     if close: c.close_path()
-N = 34                                          # Retro V2's main screen: solid, soft corners
+N = 34                                          # Mirage's main screen: solid, soft corners
 def rr(c, x, y, w, h, r):
     c.new_sub_path(); c.arc(x + w - r, y + r, r, -math.pi / 2, 0); c.arc(x + w - r, y + h - r, r, 0, math.pi / 2); c.arc(x + r, y + h - r, r, math.pi / 2, math.pi); c.arc(x + r, y + r, r, math.pi, 1.5 * math.pi); c.close_path()
 def soft(c): c.set_line_join(cairo.LINE_JOIN_ROUND); c.set_line_cap(cairo.LINE_CAP_ROUND)

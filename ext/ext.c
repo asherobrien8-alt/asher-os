@@ -7,7 +7,8 @@
  *
  *  - artists.c    one profile per artist, shuffle on an artist's page
  *  - loader.c     loading screens
- *  - themes.c     Retro V2 and Nocturne, the Connected screens, theme menu
+ *  - themes.c     Mirage and Nocturne, the Connected screens, theme menu
+ *  - popup.c      system pop-ups, each theme with its own lettering
  *  - charge.c     stops charging at a limit
  *  - this file    putting it all in place, EQ presets                     */
 #include "ext.h"
@@ -46,6 +47,8 @@ static const struct hook hooks[] = {
     { 0x0dd20, 0, H_BL, x_home_open, NULL },
     { 0x0c8c4, 0, H_BL, x_stats, NULL },
     { 0x211f8, 0, H_BL, x_np_bg, NULL },
+    { 0x15340, 0, H_ENTRY, x_pop_layout, NULL },
+    { 0x15908, 0xe92d4ff0, H_ENTRY, x_pop_draw, NULL },
     { 0x10a24, 0xe92d47f3, H_ENTRY, x_bolt, t_bolt },
     { 0x9bc38, 0, H_ENTRY, x_backdrop, t_backdrop },
     { 0xa1860, 0xe3500063, H_ENTRY, x_maxcurrent, t_maxcur },

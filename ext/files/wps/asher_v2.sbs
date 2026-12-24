@@ -1,19 +1,15 @@
-# Asher OS status bar: Retro V2
+# Asher OS status bar: Mirage
 %Fl(2,14-Figtree-SemiBold.fnt)
 %Fl(4,16-Figtree-Bold.fnt)
 %X(back.bmp)
 %xl(p,playstate.bmp,0,0,2)
-%xl(o,batt.bmp,0,0)
+%xl(b,batt.bmp,0,0,102)
 %Vi(-,6,32,308,-,1)
-%V(10,8,90,16,2)%Vf(ffffff)
+%V(10,7,90,16,2)%Vf(ffffff)
 %al%cl:%cM %cP
-%V(98,7,120,18,4)%Vf(ffffff)
+%V(98,6,120,18,4)%Vf(ffffff)
 %ac%?Lt<%Lt>
-%V(228,9,10,12,-)
+%V(262,8,10,12,-)
 %?mp<|%xd(p,2)|%xd(p,1)|%xd(p,2)|%xd(p,2)>
-%V(238,8,37,16,2)%Vf(ffffff)
-%ar%bl%%
-%V(280,8,34,13,-)
-%xd(o)
-%V(282,10,27,9,-)
-%bl(0,0,27,9,fill.bmp)
+%V(283,7,32,15,-)
+%xd(b,%bl)
