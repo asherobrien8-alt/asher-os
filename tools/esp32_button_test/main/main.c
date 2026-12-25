@@ -365,7 +365,9 @@ static void bt_av_hdl_stack_evt(uint16_t event, void *p_param)
         esp_avrc_tg_init();
         esp_avrc_tg_register_callback(rc_tg_cb);
         esp_avrc_psth_bit_mask_t keys = {0};
-        esp_avrc_tg_get_psth_cmd_filter(ESP_AVRC_PSTH_FILTER_ALLOWED_CMD, &keys);
+        /* it starts up in another task: asked too early this gives an empty list, and every button is refused */
+        for (int i = 0; i < 100 && esp_avrc_tg_get_psth_cmd_filter(ESP_AVRC_PSTH_FILTER_ALLOWED_CMD, &keys) != ESP_OK; i++) vTaskDelay(pdMS_TO_TICKS(10));
+        SAY("buttons it accepts: %s", keys.bits[4] ? "play, pause, next, back, volume" : "NONE - this is a bug");
         esp_avrc_tg_set_psth_cmd_filter(ESP_AVRC_PSTH_FILTER_SUPPORTED_CMD, &keys);
 
         esp_avrc_rn_evt_cap_mask_t evt_set = {0};
@@ -795,7 +797,7 @@ void app_main(void)
 {
     char bda_str[18] = {0};
     for (int i = 0; i < 256; i++) s_sine[i] = 5000 * sinf(i * 6.2831853f / 256);
-    SAY("headphone button test 1.1 started");
+    SAY("headphone button test 1.2 started");
     /* initialize NVS — it is used to store PHY calibration data */
     esp_err_t ret = nvs_flash_init();
     if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
