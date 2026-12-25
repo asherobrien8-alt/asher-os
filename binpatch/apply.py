@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make Asher OS 2.11.0 (iPod Video) from the 2.9.13 rockbox.ipod.
 usage: apply.py <2.9.13 rockbox.ipod> <patch.bin> <patch.elf> <out rockbox.ipod>"""
-import struct, sys, subprocess, hashlib
+import os, re, struct, sys, subprocess, hashlib
 src, pbin, pelf, out = sys.argv[1:5]
 d = bytearray(open(src, 'rb').read())
 assert hashlib.md5(d).hexdigest() == '4c982d73cffbd742c476ad34d924fa66', 'not the 2.9.13 iPod Video firmware'
@@ -50,11 +50,51 @@ struct.pack_into('<2I', b, 0xc0574, 0x8010, items)
 # front of the music buffer (core_allocator_init's "audiobuffer")
 bl(0xa8d4, syms['stub_ext'], word(0xa8d4))
 assert word(0x1e8980) == 0x8648d3
-struct.pack_into('<I', b, 0x1e8980, 0x8e48d3)
-n = 0
-for old, new in ((b'Asher OS 2.9.13\0', b'Asher OS 2.11.0\0'), (b'Version 2.9.13\0', b'Version 2.11.0\0')):
+TAYLOR = bool(os.environ.get('TAYLOR'))
+struct.pack_into('<I', b, 0x1e8980, 0x9348d3 if TAYLOR else 0x8e48d3)
+VER = '2.0' if TAYLOR else '2.11.0'
+def text(old, new):
     assert len(new) <= len(old), 'version name too long: it would run into the next text'
-    i = bytes(b).find(old); assert i > 0; b[i:i + len(new)] = new; n += 1
+    i = bytes(b).find(old + b'\0'); assert i > 0, old
+    b[i:i + len(old) + 1] = new.ljust(len(old) + 1, b'\0')
+text(b'Version 2.9.13', b'Version ' + VER.encode())
+text(b'Asher OS 2.9.13', (b'Taylor OS ' if TAYLOR else b'Asher OS ') + VER.encode())
+if TAYLOR:                                        # Taylor OS: names, wallpapers, start-up picture
+    text(b'Asher OS Version', b'Taylor OS')
+    for a, new in ((0x157774, b'Taylor  '), (0xc387c, b'Taylor\0\0')):
+        assert bytes(b[a:a + 9]) == b'Asher OS\0'; b[a:a + 8] = new
+    LANG = range(0x140000, 0x16a000)              # Rockbox counts its way through these texts: same lengths
+    for m in list(re.finditer(rb'(?<=\0)[ -~]*(Asher OS|ASHER OS|Asher\'s)[ -~]*\0', bytes(b[:0x1c0000]))):
+        old = m.group()[:-1]
+        new = old.replace(b'Asher OS', b'Taylor').replace(b'ASHER OS', b'TAYLOR').replace(b"Asher's", b"Taylor's"[:8] if len(old) > 30 else b'My')
+        if len(new) > len(old): new = old.replace(b"Asher's", b'My')
+        a = m.start()
+        if a in LANG: new = new.ljust(len(old))
+        b[a:a + len(old)] = new.ljust(len(old), b'\0'); print('  %x %r -> %r' % (a, old, new))
+    # the wallpaper list: hers first, then twelve of the live scenes, then as it was from 20 on
+    WPS, rows = 0xbcf94, []
+    for i in range(28): rows.append(bytes(b[WPS + 12 * i:WPS + 12 * i + 12]))
+    cs = lambda p: bytes(b[p:p + 40]).split(b'\0')[0].decode() if p else ''
+    names = {cs(struct.unpack('<I', r[:4])[0]): r for r in rows}
+    keep = ['Street (Time of Day)', 'Blossom Lane', 'Moonlit Castle', 'Christmas Toy Shop', 'Snowy Cottage', 'Snowy Cafe', 'Rainy Cabin', 'City Sunset', 'Frozen Creek', 'Dusk Street', 'Night Train', 'Pumpkin Witch']
+    gone = [r for r in rows[:20] if cs(struct.unpack('<I', r[:4])[0]) not in keep]
+    assert len(gone) == 8
+    free, new = [], []                            # the texts of the ones that go make room for the new names
+    for p in sorted(p for r in gone for p in struct.unpack('<2I', r[:8])):
+        q = p + len(cs(p)) + 1
+        if free and free[-1][1] == p: free[-1][1] = q
+        else: free.append([p, q])
+    def room(v):
+        for g in free:
+            if g[1] - g[0] > len(v):
+                p = g[0]; b[p:p + len(v) + 1] = v.encode() + b'\0'; g[0] += len(v) + 1
+                return p
+        raise SystemExit('no room for ' + v)
+    for k in range(8): new.append(struct.pack('<3I', room('Kitty %d' % (k + 1)), room('kwall%d' % (k + 1)), 0x1700))
+    for i, r in enumerate(new + [names[n] for n in keep] + rows[20:]): b[WPS + 12 * i:WPS + 12 * i + 12] = r
+    logo = open(os.environ['TAYLOR_LOGO'], 'rb').read(); assert len(logo) == 153600
+    assert struct.unpack_from('<6I', b, 0x1c1cc8 + 0x1244) == (320, 240, 1, 0, 0, 0x3e8125c)
+    b[0x1c1cc8 + 0x125c:0x1c1cc8 + 0x125c + 153600] = logo
 csum = (5 + sum(b)) & 0xffffffff
 struct.pack_into('>I', d, 0, csum)
 open(out, 'wb').write(d)

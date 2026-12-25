@@ -219,7 +219,11 @@ void asher_audio_init(void)
         if (fd >= 0) { len = read(fd, buf, sizeof(buf) - 1); close(fd); }
         buf[len > 0 ? len : 0] = '\0';
         st.magic = MAGIC;
+#ifdef TAYLOR                      /* hers has no Bluetooth board: always the wired sound */
+        st.pref = PREF_WIRED;
+#else
         st.pref = PREF_AUTO;
+#endif
         st.n = walk(st.v[MODE_BT], false);
         memcpy(st.v[MODE_WIRED], st.v[MODE_BT], sizeof(st.v[0]));
         LIMIT(MODE_WIRED) = num_after(buf, 'l', LIMIT(MODE_BT));
@@ -231,7 +235,11 @@ void asher_audio_init(void)
         apply();
         save();
     }
+#ifdef TAYLOR
+    boot_pop = st.pref != PREF_WIRED;
+#else
     boot_pop = true;
+#endif
 }
 
 /* the home screen is about to open (root_menu.c) */

@@ -24,8 +24,9 @@ static unsigned b_to(unsigned at, unsigned to, unsigned op)
 { return op | (((to - (at + 8)) >> 2) & 0xffffff); }
 
 unsigned t_theme[4], t_text[4], t_textw[4], t_fonth[4], t_round[4], t_vgrad[4], t_bar[4], t_bartext[4],
-         t_loading[4], t_ticks[4], t_usbdraw[4], t_usbej[4], t_usbon[4], t_homedraw[4], t_spritec[4], t_present[4], t_maxcur[4], t_bolt[4], t_backdrop[4], t_curtrack[4], t_skip[4], t_halt[4], t_playstop[4], t_playstart[4], t_codecgo[4], t_codecload[4], t_rebuffer[4];
+         t_loading[4], t_ticks[4], t_usbdraw[4], t_usbej[4], t_usbon[4], t_homedraw[4], t_spritec[4], t_present[4], t_maxcur[4], t_bolt[4], t_backdrop[4], t_curtrack[4], t_skip[4], t_halt[4], t_playstop[4], t_playstart[4], t_codecgo[4], t_codecload[4], t_rebuffer[4], t_bootdraw[4], t_smcard[4];
 void stub_homedraw(void);
+void stub_np(void);
 
 static const struct hook hooks[] = {
     { 0x0e5ac, 0xe59f3018, H_ENTRY, x_theme, t_theme },
@@ -78,6 +79,11 @@ static const struct hook hooks[] = {
     { 0x8e564, 0, H_BL, x_power_inputs, NULL },
     { 0x1da9c, 0, H_BL, x_lib_ready, NULL },
     { 0x1c7dc, 0, H_BL, x_artist_page, NULL },
+#ifdef TAYLOR
+    { 0x21158, 0, H_BL, stub_np, NULL },
+    { 0x223d8, 0, H_ENTRY, x_boot_draw, t_bootdraw },
+    { 0x25344, 0xe92d43f0, H_ENTRY, x_sm_card, t_smcard },
+#endif
 };
 #define NH ((int)(sizeof(hooks) / sizeof(hooks[0])))
 #define W(a) (*(volatile unsigned *)(a))

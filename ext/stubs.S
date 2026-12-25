@@ -10,3 +10,17 @@ stub_homedraw:                   @ the home screen, about to draw (sl = picked i
     ldr     r3, [r3]
     ldr     pc, =t_homedraw
     .ltorg
+
+#ifdef TAYLOR
+    .global stub_np
+stub_np:                         @ Now Playing, about to draw: was "bl aui_style"
+    mov     r0, sp
+    mov     r1, r4               @ when it's due (0 = right now)
+    push    {r4, lr}
+    bl      kit_np_
+    cmp     r0, #0
+    pop     {r4, lr}
+    ldreq   pc, =aui_style       @ another theme: as it was
+    ldr     pc, =0x21eec         @ drawn: r0 = ticks until the next time
+    .ltorg
+#endif

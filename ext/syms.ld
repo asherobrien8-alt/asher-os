@@ -1910,6 +1910,7 @@ PROVIDE(list_pad_getlang = 0x3e184);
 PROVIDE(list_run = 0x17cb8);
 PROVIDE(list_stop_handler = 0x2f5cc);
 PROVIDE(list_text = 0x806cec);
+PROVIDE(list_tick = 0x4f844);
 PROVIDE(list_viewers = 0x32438);
 PROVIDE(list_viewers_item = 0xc097c);
 PROVIDE(list_y0 = 0x163c8);

@@ -1,11 +1,16 @@
 #ifndef EXT_INT_H
 #define EXT_INT_H
-/* themes on top of the five: 0 none, 1 Retro V2, 2 Nocturne */
-enum { XT_NONE, XT_V2, XT_NOC };
+/* themes on top of the five: 0 none, 1 Retro V2, 2 Nocturne; Taylor OS has 3, Hello Kitty (kitty.c) */
+enum { XT_NONE, XT_V2, XT_NOC, XT_KIT };
+#ifdef TAYLOR
+#define KIT (XT == XT_KIT)
+#else
+#define KIT 0                              /* no Hello Kitty code in Asher OS */
+#endif
 extern int xt_sel;
 #define XT (asher_layout == 0 ? xt_sel : 0)
 extern unsigned t_theme[], t_text[], t_textw[], t_fonth[], t_round[], t_vgrad[], t_bar[], t_bartext[],
-                t_loading[], t_ticks[], t_usbdraw[], t_usbej[], t_usbon[], t_homedraw[], t_spritec[], t_present[], t_maxcur[], t_bolt[], t_backdrop[], t_curtrack[], t_skip[], t_halt[], t_playstop[], t_playstart[], t_codecgo[], t_codecload[], t_rebuffer[];
+                t_loading[], t_ticks[], t_usbdraw[], t_usbej[], t_usbon[], t_homedraw[], t_spritec[], t_present[], t_maxcur[], t_bolt[], t_backdrop[], t_curtrack[], t_skip[], t_halt[], t_playstop[], t_playstart[], t_codecgo[], t_codecload[], t_rebuffer[], t_bootdraw[], t_smcard[];
 #define ORIG(type, t) ((type)(void *)(t))
 
 const struct aui_theme *x_theme(void);
@@ -68,6 +73,26 @@ void x_backdrop(fb_data *b);
 void charge_words(char *b, size_t n);
 void charge_save(void);
 void charge_start(void);
+
+/* kitty.c */
+bool kit_files(void);
+bool kit_bubble(int font, const char *s);
+int  kit_bub_h(void);
+int  kit_bub_w(const char *s);
+void kit_bub_draw(int x, int y, unsigned line, const char *s, int maxw);
+unsigned kit_ink(int x, int y, unsigned rgb);
+void kit_bar(void);
+void kit_bar_text(const char *title);
+void kit_home(int sel);
+void kit_info(void);
+void kit_shown(void);
+void kit_usb(bool full, bool ej, int pct);
+void kit_loading(void);
+bool kit_error(const char *s);
+void kit_pop(bool err);
+int  kit_np(const int *sp, long due);
+void x_boot_draw(int steps);
+void x_sm_card(int x, int y, int w, int h, unsigned *fg, unsigned *sub);
 
 /* drawing (into aui_fb) */
 extern const short *const sin_tab;

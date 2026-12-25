@@ -6,6 +6,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 CF=$(sed "s#/home/claude/asher-os#$(cd .. && pwd)#g" cflags.txt)
+# TAYLOR=1: Taylor OS (needs TAYLOR_LOGO, the start-up picture: 320x240 RGB565)
+[ -n "${TAYLOR:-}" ] && CF="$CF -DTAYLOR -DEXT_END=0x9348d0"
 arm-elf-eabi-gcc $CF -c bt_audio.c -o bt_audio.o
 arm-elf-eabi-gcc $CF -c ext_load.c -o ext_load.o
 arm-elf-eabi-gcc -mcpu=arm7tdmi -c stubs.S -o stubs.o

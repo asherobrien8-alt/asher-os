@@ -5,14 +5,15 @@
 
 #define PF aui_fonts[AF_RETRO]             /* the slot the 3D letters' stand-in had */
 struct pop { const char *font; unsigned bg, edge, text; int r; };
-static const struct pop looks[7] = {       /* by style, then Mirage and Nocturne */
+static const struct pop looks[8] = {       /* by style, then Mirage and Nocturne */
     { "19-Righteous", 0x1c1638, 0x7b5cff, 0xf6f0ff, 14 },
     { "17-Lexend-SemiBold", 0xffffff, 0x1b67d4, 0x14161c, 10 },
     { "16-Sora-SemiBold", 0x1b1d23, 0x4a4e58, 0xffffff, 10 },
     { "19-Outfit-SemiBold", 0xffffff, 0xd9dae0, 0x1c1c1e, 17 },
     { "20-Jersey20", 0x231d3d, 0xece4cf, 0xece4cf, 0 },
     { "15-Unbounded-Medium", 0x262935, 0x8a91a6, 0xffffff, 17 },
-    { "15-ArchivoBlack", 0x2a1810, 0x7a4326, 0xfff2e6, 15 } };
+    { "15-ArchivoBlack", 0x2a1810, 0x7a4326, 0xfff2e6, 15 },
+    { "27-Jersey15", 0xffc6e6, 0xc5006a, 0x5c0a35, 5 } };      /* Hello Kitty: drawn in kitty.c */
 static const struct pop *look(void)
 { return XT ? &looks[4 + XT] : &looks[MIN((unsigned)aui_style(), 4)]; }
 
@@ -23,7 +24,7 @@ void pop_fonts(void)                       /* the theme's lettering goes in the 
 }
 
 static int font(void) { return PF >= 0 ? PF : aui_font(AF_BIG); }
-static int wide(int f, const char *s) { int w, h; font_getstringsize((const unsigned char *)s, &w, &h, f); return w; }
+static int wide(int f, const char *s) { if (KIT && kit_bubble(AF_BIG, s)) return kit_bub_w(s); int w, h; font_getstringsize((const unsigned char *)s, &w, &h, f); return w; }
 #define ITAL (XT == XT_NOC)
 static char *last_word(char *s) { char *p = strrchr(s, ' '); return p && p > s && p[1] ? p : NULL; }
 /* Nocturne: the last word is the fancy one */
@@ -40,7 +41,8 @@ static int line_w(int i)
 }
 void x_pop_layout(void)
 {
-    const int maxw = LCD_WIDTH - 64;
+    const bool err = KIT && kit_error(pop_text);
+    const int maxw = err ? 190 : LCD_WIDTH - 64;
     const char *p = pop_text;
     pop_n = 0;
     while (*p && pop_n < 4)
@@ -68,6 +70,11 @@ void x_pop_layout(void)
     for (int i = 0; i < pop_n; i++) w = MAX(w, line_w(i));
     pop_w = MIN(LCD_WIDTH - 20, w + 40);
     pop_h = pop_n * (font_get(font())->height + 3) + 23;
+    if (KIT)
+    {
+        pop_h = pop_n * ((kit_bub_h() ? kit_bub_h() : 16) + 3) + 19;
+        if (err) { pop_w = MIN(LCD_WIDTH - 10, w + 116); pop_h = MAX(pop_h + 22, 90); }
+    }
     pop_x = (LCD_WIDTH - pop_w) / 2;
     pop_y = (LCD_HEIGHT - pop_h) / 2;
 }
@@ -76,6 +83,14 @@ void x_pop_draw(void)
     const struct pop *k = look();
     struct viewport *old = lcd_set_viewport(NULL);
     unsigned fg = lcd_get_foreground();
+    if (KIT)
+    {
+        kit_pop(kit_error(pop_text));
+        lcd_setfont(FONT_UI);
+        lcd_set_foreground(fg);
+        lcd_set_viewport(old);
+        return;
+    }
     round_on(lcd_fb, pop_x, pop_y, pop_w, pop_h, MIN(k->r, pop_h / 2), k->bg, k->edge);
     int f = font(), h = font_get(f)->height, y = pop_y + 13;
     lcd_set_drawmode(DRMODE_FG);

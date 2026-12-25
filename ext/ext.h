@@ -58,7 +58,7 @@ extern int aa_slot;
 extern volatile bool live_ok;              /* long names may slide on this screen */
 extern bool sleep_on, wake_flag;
 extern long quiet_until;
-extern unsigned list_chevron;
+extern unsigned list_chevron, list_tick;
 extern struct menu_item_ex eq_menu_item, theme_menu_item, settings_item;
 extern const struct menu_item_ex *eq_menu_sub[], *theme_menu_sub[], *settings_sub[];
 struct eqp { const char *name; int precut; struct { int type, cutoff, q, gain; } b[10]; };
@@ -104,6 +104,9 @@ int  songs_art(struct lst *, int, char *, size_t);
 int  play_entries(int *order, int count, int start, int shuffle, int cont);
 void asher_prefs_save(void);
 int  pick_theme(int);
+extern int by_button;                     /* start-up: click instead of turning the wheel */
+void asher_boot_logo(void);
+int  aui_volume_pct(void);
 void put_rect(int x, int y, int w, int h);
 void corner_mark(int x, int y, unsigned c);          /* the sleep timer sign */
 long next_second(void);

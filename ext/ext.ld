@@ -7,7 +7,7 @@ SECTIONS
     filesize = . - BASE;
     .bss : { *(.bss*) *(COMMON) . = ALIGN(4); }
     memsize = . - BASE;
-    ASSERT(. <= 0x8e48d0, "add-on too big")
+    ASSERT(. <= END, "add-on too big")
     /DISCARD/ : { *(.ARM.*) *(.comment) *(.note*) }
 }
 ENTRY(ext_main)

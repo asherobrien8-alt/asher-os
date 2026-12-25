@@ -20,9 +20,10 @@ int xt_sel;
 #define CRM  0xfff2e6
 #define DIM  0xf5a56c                      /* Nocturne's fancy italic words */
 
-static const struct aui_theme th[2] = {
+static const struct aui_theme th[3] = {
     { false, true,  0x0d0e14, 0x12131b, 0xf5f6fb, MIST, ICE, 0x69718a, 0x50576e, 0xffffff, 0x1a1c26, 0x3a3e4c, false },
     { false, false, 0x0e0806, 0x0a0504, CRM, DIM, 0xffbe8c, 0xffb27a, 0xe8743a, CRM, 0x1f130f, 0x3a2820, false },
+    { false, true,  0xffaed5, 0xff91c5, 0x5c0a35, 0x8c2a5c, 0xc2006b, 0xff3c9c, 0xc2006b, 0xffffff, 0xffc6e0, 0xff7dbd, false },     /* Hello Kitty */
 };
 const struct aui_theme *x_theme(void)
 {
@@ -244,6 +245,11 @@ static void make_noc(unsigned c)
             backdrop[y * LCD_WIDTH + x] = dith(r, g, b, x, y);
         }
 }
+static void make_kit(void)
+{
+    for (int y = 0; y < LCD_HEIGHT; y++)
+        for (int x = 0; x < LCD_WIDTH; x++) backdrop[y * LCD_WIDTH + x] = dith(255, 174 - y * 29 / LCD_HEIGHT, 211 - y * 16 / LCD_HEIGHT, x, y);
+}
 static void make_v1(void)                  /* Retro's Connected screen: night blue, a glow from below */
 {
     for (int y = 0; y < LCD_HEIGHT; y++)
@@ -258,7 +264,7 @@ static const fb_data *bg(void)
 {
     if (made != 1 + XT || (XT == XT_NOC && made_glow != glow))
     {
-        if (XT == XT_V2) make_v2(); else if (XT == XT_NOC) make_noc(glow); else make_v1();
+        if (XT == XT_V2) make_v2(); else if (XT == XT_NOC) make_noc(glow); else if (KIT) make_kit(); else make_v1();
         made = 1 + XT; made_glow = glow;
     }
     return backdrop;
@@ -314,8 +320,21 @@ static unsigned smoke(unsigned c)
     int l = (r * 2 + g * 3 + b * 2) / 7;
     return ((unsigned)l << 16) | ((unsigned)(l + 1) << 8) | (l + 8);
 }
+static unsigned pinkish(unsigned c)        /* Hello Kitty: dark panels turn light pink, brighter blues hot pink */
+{
+    int r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255, l = (r * 2 + g * 5 + b) >> 3;
+    if (r >= b) return c;                  /* pink already (or grey) */
+    if (b - r < 60 || l < 50) return mix(0xffe6f3, 0xffb6da, MIN(256, l * 2));
+    return l > 170 ? 0xffd2e8 : 0xff4a9f;
+}
 void x_round(int x, int y, int w, int h, int r, unsigned top, unsigned bot)
 {
+    if (KIT)
+    {
+        if (x == 6 && r == 9 && h > 24) o_round(x, y, w, h, 9, 0xff3c9c, 0xc2006b);
+        else o_round(x, y, w, h, r, pinkish(top), pinkish(bot));
+        return;
+    }
     if (XT && x == 6 && r == 9 && h > 24)                   /* the picked row of a list */
     {
         if (XT == XT_V2)
@@ -337,9 +356,11 @@ void x_round(int x, int y, int w, int h, int r, unsigned top, unsigned bot)
 static int face(int f)
 {
     if (!XT) return f;
+    if (KIT) return f == AF_RETRO ? AF_TITLE : f >= AF_RETRO_S && f != AF_TITLE ? AF_SMALL : f;
     if (f == AF_RETRO) return XT == XT_V2 ? AF_TITLE : AF_BIG;
     return f == AF_RETRO_S || f == AF_RETRO_T ? AF_SMALL : f;
 }
+static int raw_w(int f, const char *t);
 static bool usb_words;                     /* another look's Connected screen is being drawn */
 void x_text(int font, int x, int y, unsigned rgb, const char *s, int maxw, int align)
 {
@@ -361,10 +382,26 @@ void x_text(int font, int x, int y, unsigned rgb, const char *s, int maxw, int a
         charge_words(hold, sizeof(hold));
         s = hold;
     }
+    if (KIT && s && *s)
+    {
+        int w = kit_bubble(font, s) ? kit_bub_w(s) : 0;
+        int x0 = x;
+        if (align) { int tw = w ? w : raw_w(face(font), s); if (maxw > 0 && tw > maxw) tw = maxw; x0 -= align == 1 ? tw / 2 : tw; }
+        unsigned ink = kit_ink(x0, y, rgb);
+        if (w) { kit_bub_draw(x0, y, ink == 0xffffff ? 0x7a0840 : 0xc2006b, s, maxw); return; }
+        rgb = ink;
+    }
     ORIG(void (*)(int, int, int, unsigned, const char *, int, int), t_text)(face(font), x, y, rgb, s, maxw, align);
 }
-int x_text_w(int font, const char *s) { return ORIG(int (*)(int, const char *), t_textw)(face(font), s); }
-int x_font_h(int font) { return ORIG(int (*)(int), t_fonth)(face(font)); }
+int x_text_w(int font, const char *s)
+{
+    if (KIT && kit_bubble(font, s)) return kit_bub_w(s);
+    return ORIG(int (*)(int, const char *), t_textw)(face(font), s);
+}
+int x_font_h(int font)
+{
+    if (KIT && (font == AF_BIG || font == AF_MED) && kit_bub_h()) return kit_bub_h();
+    return ORIG(int (*)(int), t_fonth)(face(font)); }
 
 /* no cover: a drawn note instead of the old glossy picture */
 /* Nocturne's look: a thick word and, next to it, a fancy one in the other colour */
@@ -386,7 +423,8 @@ bool x_sprite_c(int id, int cx, int cy)
 {
     if (XT && id == SPR_NOTE)
     {
-        if (XT == XT_V2) mask_draw(ic_music, 34, 34, cx - 17, cy - 17, MIST, 256, 1);
+        if (KIT) mask_draw(ic_music, 34, 34, cx - 17, cy - 17, 0xc5006a, 256, 1);
+        else if (XT == XT_V2) mask_draw(ic_music, 34, 34, cx - 17, cy - 17, MIST, 256, 1);
         else mask_draw(ic_moon, 96, 96, cx - 48, cy - 48, EMB, 150, 1);
         return true;
     }
@@ -416,6 +454,7 @@ void x_bolt(void (*rect)(int, int, int, int, unsigned), int x, int y)
 void x_topbar(void)
 {
     if (!XT) { ORIG(void (*)(void), t_bar)(); return; }
+    if (KIT) { kit_bar(); return; }
     int bat = battery_level(), st = bar_play_state();
     bool ch = charger_inserted(), lock = button_hold();
     if (XT == XT_V2)
@@ -444,6 +483,7 @@ static const char *const mons[12] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", 
 void x_topbar_text(const char *title)
 {
     if (!XT) { ORIG(void (*)(const char *), t_bartext)(title); return; }
+    if (KIT) { kit_bar_text(title); return; }
     char b[32];
     int bat = battery_level();
     aui_time_str(b, sizeof(b));
@@ -572,7 +612,7 @@ int x_home_draw(int sel)
 {
     home_song = song_mark();
     if (!XT) return 0;
-    if (XT == XT_V2) home_v2(sel); else home_noc(sel);
+    if (KIT) kit_home(sel); else if (XT == XT_V2) home_v2(sel); else home_noc(sel);
     return 1;
 }
 bool x_home_woke(void)                     /* also when the song changes, and for Nocturne's bar */
@@ -591,7 +631,7 @@ bool x_home_woke(void)                     /* also when the song changes, and fo
 /* ---- Now Playing's backdrop ---- */
 void x_np_bg(fb_data *dst, const fb_data *src, size_t n)
 {
-    if (!XT) { memcpy(dst, src, n); return; }
+    if (!XT || KIT) { memcpy(dst, src, n); return; }
     if (XT == XT_V2)
     {
         for (int y = 0; y < LCD_HEIGHT; y++)               /* the cover's colours, dark */
@@ -642,6 +682,7 @@ static void gb(char *b, size_t n, unsigned long long kb)
 void x_stats(void *media)
 {
     if (!XT) { stats_orig(media); return; }
+    if (KIT) { kit_info(); return; }
     bool v2 = XT == XT_V2;
     unsigned long long size = 0, fr = 0;
     int bat = battery_level(), ar, al, ns = lib_songs(&ar, &al);
@@ -753,6 +794,7 @@ static void usb_stream(const struct usb_look *k, long t)
 static void usb_draw(bool full, bool ej, int pct)
 {
     static bool said;                      /* "Safe to unplug" is already up */
+    if (KIT) { kit_usb(full, ej, pct); return; }
     struct usb_look k;
     usb_look(&k);
     lcd_set_viewport(NULL);
@@ -829,16 +871,20 @@ void x_usbs_eject(bool full, int pct)
 /* ------------------------------------------------ Settings > Theme ---- */
 #define SAVE "/.rockbox/asher/theme2.txt"
 static const char *o_font[7], *o_file, *o_name;
-static const char *const n_font[2][7] = {
+static const char *const n_font[3][7] = {
     { "20-Figtree-Bold", "16-Figtree-Bold", "14-Figtree-SemiBold", "13-Figtree-Medium", "20-Asher-Retro", "10-Asher-Retro", "29-Figtree-Bold" },
-    { "19-ArchivoBlack", "15-ArchivoBlack", "13-Archivo-Bold", "16-Fraunces-Italic", "20-Asher-Retro", "10-Asher-Retro", "50-ArchivoBlack" } };
-static const char *const n_file[2] = { "retrov2", "nocturne" }, *const n_name[2] = { "Mirage", "Nocturne" };
+    { "19-ArchivoBlack", "15-ArchivoBlack", "13-Archivo-Bold", "16-Fraunces-Italic", "20-Asher-Retro", "10-Asher-Retro", "50-ArchivoBlack" },
+    { "18-PixelifyCrisp", "18-PixelifyCrisp", "19-Jersey10", "19-Jersey10", "27-Jersey15", "19-Jersey10", "27-Jersey15" } };
+static const char *const n_file[3] = { "retrov2", "nocturne", "kitty" }, *const n_name[3] = { "Mirage", "Nocturne", "Hello Kitty" };
 
 static bool have(int n)                    /* its files are on the iPod */
 {
     char p[96];
     snprintf(p, sizeof(p), "/.rockbox/asher/themes/%s.cfg", n_file[n - 1]);
     if (!file_exists(p)) return false;
+#ifdef TAYLOR
+    if (n == XT_KIT) return kit_files();
+#endif
     snprintf(p, sizeof(p), "/.rockbox/fonts/%s.fnt", n_font[n - 1][0]);
     return file_exists(p);
 }
@@ -850,7 +896,10 @@ static void use(int n)
     theme_names[0] = n ? n_name[n - 1] : o_name;
     static unsigned chev;                  /* the grey of a list's > marks */
     if (!chev) chev = list_chevron;
-    list_chevron = n == XT_V2 ? 0x868b9a : n == XT_NOC ? 0x8a6f60 : chev;
+    list_chevron = n == XT_V2 ? 0x868b9a : n == XT_NOC ? 0x8a6f60 : n == XT_KIT ? 0xc2006b : chev;
+#ifdef TAYLOR
+    list_tick = n == XT_KIT ? 0xc00d : 0x0c3f;     /* the tick in the settings lists (RGB565) */
+#endif
     pop_fonts();
     xfonts[0x98 / 4] = -1;                 /* the fonts have to be looked at again */
 }
@@ -872,18 +921,51 @@ ASHER_CHOICE(ti3, "Original", pick, 1, which, 1);
 ASHER_CHOICE(ti4, "Dark", pick, 2, which, 2);
 ASHER_CHOICE(ti5, "Modern", pick, 3, which, 3);
 ASHER_CHOICE(ti6, "MoonPod", pick, 4, which, 4);
+#ifdef TAYLOR
+ASHER_CHOICE(ti7, "Hello Kitty", pick, 7, which, 7);
+static const struct menu_item_ex *const ti[8] = { &ti7, &ti0, &ti1, &ti2, &ti3, &ti4, &ti5, &ti6 };
+#else
 static const struct menu_item_ex *const ti[7] = { &ti0, &ti1, &ti2, &ti3, &ti4, &ti5, &ti6 };
+#endif
 
 void themes_start(void)
 {
     for (int i = 0; i < 7; i++) o_font[i] = font_names[i];
     o_file = theme_files[0];
     o_name = theme_names[0];
-    theme_menu_item.flags = 0x7010;
+    theme_menu_item.flags = 0x10 | ARRAYLEN(ti) << 12;
     *(const void **)((char *)&theme_menu_item + 4) = ti;
+#ifdef TAYLOR
+    char c = '3';                          /* hers until she picks another */
+#else
     char c = 0;
+#endif
     int fd = open(SAVE, O_RDONLY);
     if (fd >= 0) { if (read(fd, &c, 1) != 1) c = 0; close(fd); }
-    int n = c == '1' ? XT_V2 : c == '2' ? XT_NOC : XT_NONE;
+    int n = c == '1' ? XT_V2 : c == '2' ? XT_NOC : c == '3' && ARRAYLEN(ti) == 8 ? XT_KIT : XT_NONE;
     if (n && have(n)) use(n); else { pop_fonts(); xfonts[0x98 / 4] = -1; }
 }
+
+#ifdef TAYLOR
+/* ---- what kitty.c needs from here ---- */
+void kit_sign(int x, int y, unsigned c) { power_sign(x, y, c); }
+void kit_moon(int cx, int cy, int r, unsigned lit, unsigned dark, const char **name)
+{
+    struct tm *tm = get_time();
+    int ph = asher_moon_phase(tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday, tm->tm_hour, tm->tm_min) & 7;
+    moon_now(cx, cy, r, ph, lit, dark);
+    *name = moons[ph];
+}
+unsigned kit_free10(void)
+{
+    unsigned long long size = 0, fr = 0;
+    volume_size(0, &size, &fr);
+    return (unsigned)(fr * 10 / 1048576);
+}
+int kit_np_(const int *sp, long due) { return KIT ? kit_np(sp, due) : 0; }
+void x_sm_card(int x, int y, int w, int h, unsigned *fg, unsigned *sub)
+{
+    ORIG(void (*)(int, int, int, int, unsigned *, unsigned *), t_smcard)(x, y, w, h, fg, sub);
+    if (KIT) { *fg = 0x5c0a35; *sub = 0x8c2a5c; }
+}
+#endif

@@ -39,3 +39,9 @@ every part that now builds to exactly the same code as 2.9.13 is committed.
 
 2.10.0 also loads an add-on, `../ext`, into 512 KB taken from the front of the
 music buffer (`ext_load.c`). New features go there from now on.
+
+## Taylor OS
+`TAYLOR=1 TAYLOR_LOGO=logo.raw ./make.sh ...` here and `TAYLOR=1 ./make.sh ...` in `ext/` build Taylor OS 2.0 from the
+same code: the Hello Kitty theme (`ext/kitty.c`, first in Settings > Theme), her wallpapers in the list, the wired sound
+as the default and 320 KB more memory for the add-on. Her pictures (icons, disc, wallpapers, start-up picture) are not in
+this repository. Without `TAYLOR` the build is byte for byte Asher OS.

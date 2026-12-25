@@ -1,0 +1,16 @@
+# Taylor OS status bar: Hello Kitty
+%Fl(2,19-Jersey10.fnt)
+%X(back.bmp)
+%xl(p,playstate.bmp,0,0,2)
+%xl(b,batt.bmp,0,0,102)
+%Vi(-,8,32,308,-,1)
+%V(9,9,12,12,-)
+%?mp<|%xd(p,2)|%xd(p,1)|%xd(p,2)|%xd(p,2)>
+%V(28,8,46,18,2)%Vf(ffffff)
+%al%cl:%cM
+%V(104,8,112,18,2)%Vf(ffffff)
+%ac%?Lt<%Lt|Settings>
+%V(236,8,47,18,2)%Vf(ffffff)
+%ar%bl%%
+%V(286,9,26,12,-)
+%xd(b,%bl)

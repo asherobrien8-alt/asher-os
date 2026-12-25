@@ -4,10 +4,14 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 CF="$(sed "s#/home/claude/asher-os#$(cd .. && pwd)#g" ../binpatch/cflags.txt) -O2 -Wno-unused-parameter -Wno-missing-field-initializers"
+M="ext artists loader themes charge popup skip battery mode"
+END=0x8e48d0
+# TAYLOR=1 builds Taylor OS's: the Hello Kitty theme too, with room for its pictures
+[ -n "${TAYLOR:-}" ] && { CF="$CF -DTAYLOR"; M="$M kitty"; END=0x9348d0; }
 mkdir -p obj
-for f in ext artists loader themes charge popup skip battery mode; do arm-elf-eabi-gcc $CF -c $f.c -o obj/$f.o; done
-arm-elf-eabi-gcc -mcpu=arm7tdmi -c stubs.S -o obj/stubs.o
-arm-elf-eabi-ld -T ext.ld -o obj/ext.elf obj/ext.o obj/artists.o obj/loader.o obj/themes.o obj/charge.o obj/popup.o obj/skip.o obj/battery.o obj/mode.o obj/stubs.o
+for f in $M; do arm-elf-eabi-gcc $CF -c $f.c -o obj/$f.o; done
+arm-elf-eabi-gcc -mcpu=arm7tdmi ${TAYLOR:+-DTAYLOR} -c stubs.S -o obj/stubs.o
+arm-elf-eabi-ld --defsym=END=$END -T ext.ld -o obj/ext.elf $(for f in $M; do echo obj/$f.o; done) obj/stubs.o
 arm-elf-eabi-objcopy -O binary -j .ext obj/ext.elf obj/ext.raw
 python3 - "${1:-ext.bin}" <<'P'
 import struct, subprocess, sys, zlib

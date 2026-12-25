@@ -95,6 +95,7 @@ static void stats_frame(bool once)
 }
 void x_present(void)                       /* a screen is being shown */
 {
+    if (KIT) kit_shown();
     if (!in_stats) opening = false;
     fresh = true;
     ORIG(void (*)(void), t_present)();
@@ -111,7 +112,7 @@ void x_loading_draw(int which, const char *text, const char *sub, long start, bo
     opening = false;                       /* (Settings has no aui_present: time tells) */
     long now = current_tick;
     if (TIME_AFTER(now, lit + HZ / 2)) { lit = now; backlight_on(); }
-    wheel();
+    if (KIT) kit_loading(); else wheel();
     yield();
 }
 int x_loading_ticks(int which) { (void)which; return 3; }
@@ -121,7 +122,7 @@ void x_intro(int which) { (void)which; }
 void x_home_open(void)
 {
     opening = false;
-    if (aui_style() == STY_RETRO && XT != XT_NOC && is_backlight_on(true) && !(quiet_until && TIME_BEFORE(current_tick, quiet_until)))
+    if (aui_style() == STY_RETRO && XT != XT_NOC && !KIT && is_backlight_on(true) && !(quiet_until && TIME_BEFORE(current_tick, quiet_until)))
     {
         open_start = current_tick;         /* 9 pictures, 0.12 s each */
         while (TIME_BEFORE(current_tick, open_start + HZ * 108 / 100))

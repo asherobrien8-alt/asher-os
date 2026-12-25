@@ -9,7 +9,9 @@
 
 #define EXT_FILE "/.rockbox/asher/ext.bin"
 #define EXT_BASE 0x864900
+#ifndef EXT_END
 #define EXT_END  0x8e48d0
+#endif
 
 void commit_idcache(void);
 
