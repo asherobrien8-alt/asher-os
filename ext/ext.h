@@ -78,6 +78,13 @@ void audio_boost_codec(int fill);          /* pcmbuf.c: 0 = decoding goes before
 bool track_list_user_current(int offset, int *info);
 int  codec_load(int hid, int spec);
 void audio_queue_post(long id, intptr_t data);
+struct albumart_slot { short w, h; int used; };          /* playback.c */
+extern struct albumart_slot albumart_slots[4];
+extern struct mp3entry static_id3_entries[];             /* the first is the song playing */
+struct mp3entry *bufgetid3(int hid);
+int  load_album_art_from_path(char *path, void *data, bool is_current, int slot);
+bool track_info_sync(const int *info);
+void send_track_event(unsigned id, unsigned flags, struct mp3entry *id3);
 int  aui_font(int which);
 void pcmbuf_update_volume(void);
 int  _battery_voltage(void);

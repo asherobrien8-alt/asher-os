@@ -5,7 +5,7 @@ enum { XT_NONE, XT_V2, XT_NOC };
 extern int xt_sel;
 #define XT (asher_layout == 0 ? xt_sel : 0)
 extern unsigned t_theme[], t_text[], t_textw[], t_fonth[], t_round[], t_vgrad[], t_bar[], t_bartext[],
-                t_loading[], t_ticks[], t_usbdraw[], t_usbej[], t_usbon[], t_homedraw[], t_spritec[], t_present[], t_maxcur[], t_bolt[], t_backdrop[], t_curtrack[], t_skip[], t_halt[], t_playstop[], t_playstart[], t_codecgo[], t_codecload[];
+                t_loading[], t_ticks[], t_usbdraw[], t_usbej[], t_usbon[], t_homedraw[], t_spritec[], t_present[], t_maxcur[], t_bolt[], t_backdrop[], t_curtrack[], t_skip[], t_halt[], t_playstop[], t_playstart[], t_codecgo[], t_codecload[], t_rebuffer[];
 #define ORIG(type, t) ((type)(void *)(t))
 
 const struct aui_theme *x_theme(void);
@@ -44,6 +44,9 @@ void x_codec_go(void);
 void x_wait(struct event_queue *q, struct queue_event *ev);
 void x_wait_tmo(struct event_queue *q, struct queue_event *ev, int ticks);
 int x_codec_load(int hid, int spec);
+int x_rebuffer(int action, int offset);
+bool x_find_cover(const struct mp3entry *id3, char *path, int n, const void *dim);
+int x_open_cover(const char *file, int offset, int type, void *data);
 int x_shuffle_menu(void);
 void skip_settle(void);
 void skip_log(void);

@@ -21,6 +21,7 @@
  * sound, and getting later songs ready waits (x_wait). */
 #include "ext.h"
 #include "ext_int.h"
+#include "buffering.h"
 #include "playlist.h"
 #include "albumart.h"
 #include "pcm_mixer.h"
@@ -38,7 +39,7 @@ static volatile bool quiet, fast;
 static volatile long quick;                /* when the last skip was made */
 
 /* how long each step of a skip took, for looking into: skiptime.txt */
-#define MARKS 7                            /* the last two: codec loaded, getting a later song ready was put off */
+#define MARKS 9                            /* 5: codec loaded, 6: a later song put off, 7: next one wasn't in memory, 8: how long its cover took */
 static volatile short tm[16][MARKS];
 static volatile int tn;
 static volatile bool tnew;
@@ -54,13 +55,13 @@ void skip_log(void)                        /* from the main screen */
     tnew = false;
     int fd = open("/.rockbox/asher/skiptime.txt", O_WRONLY | O_CREAT | O_TRUNC, 0666);
     if (fd < 0) return;
-    char b[140];
-    strlcpy(b, "1/100 s after the button: begun, codec stopped, old sound cut, codec started, new sound; codec loaded, song put off\n", sizeof(b));
+    char b[180];
+    strlcpy(b, "1/100 s after the button: begun, codec stopped, old sound cut, codec started, new sound; codec loaded, later song put off, wasn't in memory, cover took\n", sizeof(b));
     write(fd, b, strlen(b));
     for (int i = MAX(0, tn - 16); i < tn; i++)
     {
         volatile short *t = tm[i & 15];
-        snprintf(b, sizeof(b), "%d %d %d %d %d; %d %d\n", t[0], t[1], t[2], t[3], t[4], t[5], t[6]);
+        snprintf(b, sizeof(b), "%d %d %d %d %d; %d %d %d %d\n", t[0], t[1], t[2], t[3], t[4], t[5], t[6], t[7], t[8]);
         write(fd, b, strlen(b));
     }
     close(fd);
@@ -147,6 +148,67 @@ static bool put_off(void)
     if (skip_offset) return lately(3 * HZ) && loaded(skip_offset);
     return lately(3 * HZ / 2) && tm[(tn - 1) & 15][3] && loaded(1);
 }
+
+/* 2.11.0: a song that wasn't in memory yet got its cover shrunk before its
+ * sound was even opened. Now the cover is owed, and made once it plays. */
+#define NO_COVER -6                        /* ERR_UNSUPPORTED_TYPE: the player doesn't try again */
+static int owed[4];                        /* those songs (their info handles) */
+static bool owe(void)
+{
+    int info[9];
+    if (!lately(3 * HZ) || tm[(tn - 1) & 15][3] || !track_list_user_current(0, info)) return false;
+    for (int i = 0; i < 4; i++) if (owed[i] == info[0]) return true;
+    static int n;
+    owed[n++ & 3] = info[0];
+    return true;
+}
+bool x_find_cover(const struct mp3entry *id3, char *path, int n, const void *dim) { return !owe() && find_albumart(id3, path, n, dim); }
+int x_open_cover(const char *file, int offset, int type, void *data) { return owe() ? NO_COVER : bufopen(file, offset, type, data); }
+int x_rebuffer(int action, int offset) { mark(7); return ORIG(int (*)(int, int), t_rebuffer)(action, offset); }
+
+static void make_covers(int *info)         /* what audio_load_albumart does */
+{
+    struct mp3entry *id3 = bufgetid3(info[1]);
+    int pref = global_settings.album_art, *aa = info + 3;
+    long t0 = current_tick;
+    if (!id3 || pref == AA_OFF) return;
+    for (int i = 0; i < 4; i++)
+    {
+        struct { const void *dim; struct mp3_albumart *in_song; } d = { &albumart_slots[i], NULL };
+        char path[MAX_PATH];
+        int h = NO_COVER;
+        if (aa[i] >= 0 || !albumart_slots[i].used) continue;
+        for (int turn = 0; turn < 2 && h < 0 && h != ERR_BUFFER_FULL; turn++)
+        {
+            if (turn == (pref == AA_PREFER_IMAGE_FILE))
+            {
+                if (!id3->has_embedded_albumart || (id3->albumart.type & AA_CLEAR_FLAGS_MASK) != AA_TYPE_JPG) continue;
+                d.in_song = &id3->albumart;
+                h = bufopen(id3->path, 0, TYPE_BITMAP, &d);
+            }
+            else if (find_albumart(id3, path, sizeof(path), (const void *)&albumart_slots[i]))
+                h = load_album_art_from_path(path, &d, true, i);
+        }
+        aa[i] = h < 0 ? NO_COVER : h;
+    }
+    track_info_sync(info);
+    send_track_event(0x203 /* CUR_TRACK_READY */, 0, static_id3_entries);
+    if (tn) tm[(tn - 1) & 15][8] = MAX(1, current_tick - t0);
+}
+static void covers(struct event_queue *q)
+{
+    int info[9], i = 0;
+    if (!track_list_user_current(0, info) || info[0] <= 0 || info[8] <= 0) return;
+    while (i < 4 && owed[i] != info[0]) i++;
+    if (i == 4) return;
+    while (skip_offset || (lately(3 * HZ / 2) && !tm[(tn - 1) & 15][4]))
+    {
+        if (!queue_empty(q)) return;       /* later */
+        sleep(1);
+    }
+    owed[i] = 0;
+    make_covers(info);
+}
 static bool later(struct event_queue *q, struct queue_event *ev)
 {
     if (ev->id != FINISH_LOAD) return false;
@@ -156,10 +218,11 @@ static bool later(struct event_queue *q, struct queue_event *ev)
         if (!queue_empty(q)) { audio_queue_post(ev->id, ev->data); return true; }   /* something else first */
         sleep(1);
     }
+    covers(q);
     return false;
 }
-void x_wait(struct event_queue *q, struct queue_event *ev) { do queue_wait(q, ev); while (later(q, ev)); }
-void x_wait_tmo(struct event_queue *q, struct queue_event *ev, int ticks) { do queue_wait_w_tmo(q, ev, ticks); while (later(q, ev)); }
+void x_wait(struct event_queue *q, struct queue_event *ev) { covers(q); do queue_wait(q, ev); while (later(q, ev)); }
+void x_wait_tmo(struct event_queue *q, struct queue_event *ev, int ticks) { covers(q); do queue_wait_w_tmo(q, ev, ticks); while (later(q, ev)); }
 void x_play_start(void)
 {
     ORIG(void (*)(void), t_playstart)();

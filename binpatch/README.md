@@ -1,4 +1,4 @@
-# binpatch: Asher OS 2.10.9 for the iPod Video
+# binpatch: Asher OS 2.11.0 for the iPod Video
 
 The source for Asher OS 2.9.2 to 2.9.13 was lost, so 2.9.14 and later are
 built on top of the real 2.9.13 firmware instead of from source.
