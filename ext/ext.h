@@ -116,6 +116,8 @@ bool asher_toast(const char *text, int ticks, bool rockbox_screen);
 bool asher_toast_hold(const char *text, int ticks, bool may_wait);
 unsigned piezo_hz(unsigned hz);
 void piezo_play_for_tick(unsigned short inv_freq, unsigned char form, unsigned int dur);
+bool asher_media(void *m, int action);
+void button_queue_post(long id, intptr_t data);
 void put_rect(int x, int y, int w, int h);
 void corner_mark(int x, int y, unsigned c);          /* the sleep timer sign */
 long next_second(void);

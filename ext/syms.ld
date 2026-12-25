@@ -198,6 +198,7 @@ PROVIDE(asher_free = 0x9f28);
 PROVIDE(asher_home = 0xd048);
 PROVIDE(asher_layout = 0x1c8ea0);
 PROVIDE(asher_library_check_flag = 0x20a88);
+PROVIDE(asher_media = 0x24fe8);
 PROVIDE(asher_mem_avail = 0x9f08);
 PROVIDE(asher_mem_back = 0x9ef0);
 PROVIDE(asher_mem_init = 0x9e10);

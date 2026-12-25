@@ -10,7 +10,7 @@ enum { XT_NONE, XT_V2, XT_NOC, XT_KIT };
 extern int xt_sel;
 #define XT (asher_layout == 0 ? xt_sel : 0)
 extern unsigned t_theme[], t_text[], t_textw[], t_fonth[], t_round[], t_vgrad[], t_bar[], t_bartext[],
-                t_loading[], t_ticks[], t_usbdraw[], t_usbej[], t_usbon[], t_homedraw[], t_spritec[], t_present[], t_maxcur[], t_bolt[], t_backdrop[], t_curtrack[], t_skip[], t_halt[], t_playstop[], t_playstart[], t_codecgo[], t_codecload[], t_rebuffer[], t_bootdraw[], t_smcard[], t_rebuild[], t_search[];
+                t_loading[], t_ticks[], t_usbdraw[], t_usbej[], t_usbon[], t_homedraw[], t_spritec[], t_present[], t_maxcur[], t_bolt[], t_backdrop[], t_curtrack[], t_skip[], t_halt[], t_playstop[], t_playstart[], t_codecgo[], t_codecload[], t_rebuffer[], t_bootdraw[], t_smcard[], t_rebuild[], t_search[], t_remote[], t_getact[];
 #define ORIG(type, t) ((type)(void *)(t))
 
 const struct aui_theme *x_theme(void);
@@ -26,6 +26,10 @@ void x_loading_draw(int which, const char *text, const char *sub, long start, bo
 int  x_build_action(int context, int tmo);
 bool build_showing(void);
 bool in_helper(void);
+
+/* remote.c */
+void x_remote(unsigned len, const unsigned char *buf);
+int  x_get_action(int context, int tmo);
 
 /* library.c */
 struct tagcache_search;
