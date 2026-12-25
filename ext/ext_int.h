@@ -10,7 +10,7 @@ enum { XT_NONE, XT_V2, XT_NOC, XT_KIT };
 extern int xt_sel;
 #define XT (asher_layout == 0 ? xt_sel : 0)
 extern unsigned t_theme[], t_text[], t_textw[], t_fonth[], t_round[], t_vgrad[], t_bar[], t_bartext[],
-                t_loading[], t_ticks[], t_usbdraw[], t_usbej[], t_usbon[], t_homedraw[], t_spritec[], t_present[], t_maxcur[], t_bolt[], t_backdrop[], t_curtrack[], t_skip[], t_halt[], t_playstop[], t_playstart[], t_codecgo[], t_codecload[], t_rebuffer[], t_bootdraw[], t_smcard[];
+                t_loading[], t_ticks[], t_usbdraw[], t_usbej[], t_usbon[], t_homedraw[], t_spritec[], t_present[], t_maxcur[], t_bolt[], t_backdrop[], t_curtrack[], t_skip[], t_halt[], t_playstop[], t_playstart[], t_codecgo[], t_codecload[], t_rebuffer[], t_bootdraw[], t_smcard[], t_rebuild[], t_search[];
 #define ORIG(type, t) ((type)(void *)(t))
 
 const struct aui_theme *x_theme(void);
@@ -23,6 +23,18 @@ bool x_sprite_c(int id, int cx, int cy);
 void x_topbar(void);
 void x_topbar_text(const char *title);
 void x_loading_draw(int which, const char *text, const char *sub, long start, bool once);
+int  x_build_action(int context, int tmo);
+bool build_showing(void);
+bool in_helper(void);
+
+/* library.c */
+struct tagcache_search;
+int  x_rebuild(void);
+void x_update_done(bool all);
+void x_full_build(void);
+bool x_search(struct tagcache_search *t, int tag);
+void x_alert_tick(void);
+void lib_fresh(void);
 int  x_loading_ticks(int which);
 void x_intro(int which);
 void x_present(void);

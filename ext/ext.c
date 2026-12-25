@@ -24,7 +24,7 @@ static unsigned b_to(unsigned at, unsigned to, unsigned op)
 { return op | (((to - (at + 8)) >> 2) & 0xffffff); }
 
 unsigned t_theme[4], t_text[4], t_textw[4], t_fonth[4], t_round[4], t_vgrad[4], t_bar[4], t_bartext[4],
-         t_loading[4], t_ticks[4], t_usbdraw[4], t_usbej[4], t_usbon[4], t_homedraw[4], t_spritec[4], t_present[4], t_maxcur[4], t_bolt[4], t_backdrop[4], t_curtrack[4], t_skip[4], t_halt[4], t_playstop[4], t_playstart[4], t_codecgo[4], t_codecload[4], t_rebuffer[4], t_bootdraw[4], t_smcard[4];
+         t_loading[4], t_ticks[4], t_usbdraw[4], t_usbej[4], t_usbon[4], t_homedraw[4], t_spritec[4], t_present[4], t_maxcur[4], t_bolt[4], t_backdrop[4], t_curtrack[4], t_skip[4], t_halt[4], t_playstop[4], t_playstart[4], t_codecgo[4], t_codecload[4], t_rebuffer[4], t_bootdraw[4], t_smcard[4], t_rebuild[4], t_search[4];
 void stub_homedraw(void);
 void stub_np(void);
 
@@ -78,6 +78,12 @@ static const struct hook hooks[] = {
     { 0xa1860, 0xe3500063, H_ENTRY, x_maxcurrent, t_maxcur },
     { 0x8e564, 0, H_BL, x_power_inputs, NULL },
     { 0x1da9c, 0, H_BL, x_lib_ready, NULL },
+    { 0x1d020, 0, H_BL, x_build_action, NULL },
+    { 0x1dac0, 0xe92d4070, H_ENTRY, x_rebuild, t_rebuild },
+    { 0x771d8, 0, H_BL, x_full_build, NULL },
+    { 0x771f4, 0, H_BL, x_update_done, NULL },
+    { 0x75754, 0xe92d41f0, H_ENTRY, x_search, t_search },
+    { 0x13114, 0, H_BL, x_alert_tick, NULL },
     { 0x1c7dc, 0, H_BL, x_artist_page, NULL },
 #ifdef TAYLOR
     { 0x21158, 0, H_BL, stub_np, NULL },

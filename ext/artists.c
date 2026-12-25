@@ -166,6 +166,7 @@ static void merge(void)
 
 int x_lib_ready(void)
 {
+    lib_fresh();
     int r = lib_ready_orig();
     if (r) merge();
     return r;

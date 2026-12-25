@@ -107,6 +107,15 @@ int  pick_theme(int);
 extern int by_button;                     /* start-up: click instead of turning the wheel */
 void asher_boot_logo(void);
 int  aui_volume_pct(void);
+bool check_deleted_file_refs_(bool all);
+void tagcache_build_(void);
+void alert_tick_(void);
+void lib_free(void);
+void asher_music_mode(void);
+bool asher_toast(const char *text, int ticks, bool rockbox_screen);
+bool asher_toast_hold(const char *text, int ticks, bool may_wait);
+unsigned piezo_hz(unsigned hz);
+void piezo_play_for_tick(unsigned short inv_freq, unsigned char form, unsigned int dur);
 void put_rect(int x, int y, int w, int h);
 void corner_mark(int x, int y, unsigned c);          /* the sleep timer sign */
 long next_second(void);

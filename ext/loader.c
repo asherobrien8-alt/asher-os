@@ -3,12 +3,17 @@
  *    through at its own speed. If the thing is still loading after that, the
  *    same animation carries on until its first screen is there.
  *  - anything else: straight away the click wheel, with a light running round
- *    it, on its own over what was already on screen. No box, no words. */
+ *    it, on its own over what was already on screen. No box, no words.
+ *  - building the music library takes minutes, so it's a page of its own
+ *    (2.11.1): how many songs so far, or which step it's on. */
 #include "ext.h"
 #include "ext_int.h"
+#include "action.h"
+#include "tagcache.h"
 
 #include "gen_wheel.h"
 
+#define BUILD_STEPS 10                     /* tagcache_get_max_commit_step() */
 #define WB  104                            /* the square it's drawn in, soft shadow included */
 #define WX  ((LCD_WIDTH - WB) / 2)
 #define WY  ((LCD_HEIGHT - WB) / 2 + 8)
@@ -83,6 +88,7 @@ static void wheel(void)
 }
 
 /* ---- opening something from the main screen ---- */
+static bool build_up;                      /* the library page is what's on screen */
 static bool opening, in_stats;             /* its first screen isn't up yet / we're drawing */
 static long open_start, open_last;
 
@@ -97,18 +103,80 @@ void x_present(void)                       /* a screen is being shown */
 {
     if (KIT) kit_shown();
     if (!in_stats) opening = false;
+    build_up = false;
     fresh = true;
     ORIG(void (*)(void), t_present)();
     skip_save();
 }
 
+/* ---- building the music library ---- */
+/* The database can only be saved while no music is loaded: until then it
+ * waits. That used to be written nowhere, so it looked stuck. */
+static bool waits_for_music(void) { return tagcache_get_stat()->commit_delayed && audio_status() != 0; }
+static void build_page(const char *text, const char *sub)
+{
+    static long drawn;
+    static char was[64];
+    const struct tagcache_stat *st = tagcache_get_stat();
+    /* the helper thread only keeps the bar moving, and only while this page is
+     * up: it used to paint it over the music controls (hold Menu) */
+    if (in_helper()) { if (build_up) { if (KIT) kit_loading(); else wheel(); } return; }
+    bool wait = waits_for_music(), new = strcmp(was, sub);
+    if (!build_up || TIME_AFTER(current_tick, drawn + (new ? HZ / 3 : HZ)))
+    {
+        const struct aui_theme *t = aui_theme();
+        char big[40], small[64] = "";
+        int step = 0;
+        if (wait) { strcpy(big, "Almost done"); strcpy(small, "Press the center to stop the music and finish"); }
+        else if (st->commit_delayed) { strcpy(big, "Almost done"); strcpy(small, "Restart your iPod to finish"); }
+        else if (st->commit_step > 0)
+        {
+            step = MIN(st->commit_step, BUILD_STEPS);
+            strcpy(big, "Saving your library");
+            snprintf(small, sizeof(small), "Step %d of %d", step, BUILD_STEPS);
+        }
+        else if (st->initialized && st->processed_entries > 0)
+        {
+            int n = st->processed_entries;
+            if (n >= 1000) snprintf(big, sizeof(big), "%d,%03d songs found", n / 1000, n % 1000);
+            else snprintf(big, sizeof(big), "%d song%s found", n, n == 1 ? "" : "s");
+            strcpy(small, "Looking through your music");
+        }
+        else strcpy(big, st->initialized ? "Looking for songs" : "Opening your library");
+        strlcpy(was, sub, sizeof(was));
+        drawn = current_tick;
+        aui_background(false);
+        aui_topbar();
+        if (step) aui_progress(60, 206, 200, 8, step, BUILD_STEPS);
+        aui_present();
+        aui_topbar_text("Music Library");
+        aui_text(AF_BIG, 160, 46, t->text, big, 300, 1);
+        aui_text(AF_SMALL, 160, 182, t->sub, small, 304, 1);
+        if (KIT) kit_loading(); else wheel();
+        aui_update();
+        build_up = true;
+        return;
+    }
+    if (KIT) kit_loading(); else wheel();
+}
+bool build_showing(void) { return build_up; }
+/* the wheel and buttons on that page: the center stops the music it's waiting for */
+int x_build_action(int context, int tmo)
+{
+    int a = get_action(context, tmo);
+    if (a != ACTION_STD_OK || !waits_for_music()) return a;
+    audio_stop();
+    return ACTION_NONE;
+}
+
 void x_loading_draw(int which, const char *text, const char *sub, long start, bool once)
 {
     static long lit;
-    (void)which; (void)start; (void)text; (void)sub;
+    (void)which; (void)start;
     if (once) return;                      /* the short intros: x_home_open does that now */
     if (!is_backlight_on(true)) return;
     if (opening && TIME_BEFORE(current_tick, open_last + HZ / 2)) { stats_frame(false); return; }
+    if (text && !strncmp(text, "BUILDING", 8)) { opening = false; build_page(text, sub ? sub : ""); yield(); return; }
     opening = false;                       /* (Settings has no aui_present: time tells) */
     long now = current_tick;
     if (TIME_AFTER(now, lit + HZ / 2)) { lit = now; backlight_on(); }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make Asher OS 2.11.0 (iPod Video) from the 2.9.13 rockbox.ipod.
+"""Make Asher OS 2.11.1 (iPod Video) from the 2.9.13 rockbox.ipod.
 usage: apply.py <2.9.13 rockbox.ipod> <patch.bin> <patch.elf> <out rockbox.ipod>"""
 import os, re, struct, sys, subprocess, hashlib
 src, pbin, pelf, out = sys.argv[1:5]
@@ -52,7 +52,7 @@ bl(0xa8d4, syms['stub_ext'], word(0xa8d4))
 assert word(0x1e8980) == 0x8648d3
 TAYLOR = bool(os.environ.get('TAYLOR'))
 struct.pack_into('<I', b, 0x1e8980, 0x9348d3 if TAYLOR else 0x8e48d3)
-VER = '2.0' if TAYLOR else '2.11.0'
+VER = '2.0.1' if TAYLOR else '2.11.1'
 def text(old, new):
     assert len(new) <= len(old), 'version name too long: it would run into the next text'
     i = bytes(b).find(old + b'\0'); assert i > 0, old

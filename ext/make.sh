@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 CF="$(sed "s#/home/claude/asher-os#$(cd .. && pwd)#g" ../binpatch/cflags.txt) -O2 -Wno-unused-parameter -Wno-missing-field-initializers"
-M="ext artists loader themes charge popup skip battery mode"
+M="ext artists loader themes charge popup skip battery mode library"
 END=0x8e48d0
 # TAYLOR=1 builds Taylor OS's: the Hello Kitty theme too, with room for its pictures
 [ -n "${TAYLOR:-}" ] && { CF="$CF -DTAYLOR"; M="$M kitty"; END=0x9348d0; }
