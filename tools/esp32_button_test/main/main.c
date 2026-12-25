@@ -115,7 +115,8 @@ static esp_avrc_rn_evt_cap_mask_t s_avrc_peer_rn_cap;         /* AVRC target not
 static TimerHandle_t s_tmr;                                   /* handle of heart beat timer */
 
 static int s_best = -200, s_fails;                            /* strongest headphones so far; failed tries */
-static volatile bool s_play = true;
+extern volatile bool g_ipod_playing;                         /* btc_avrc.c: what the headphones are told */
+#define s_play g_ipod_playing
 static volatile int s_note = 3;
 
 /*********************************
@@ -200,7 +201,11 @@ static void filter_inquiry_scan_result(esp_bt_gap_cb_param_t *param)
     if (eir) get_name_from_eir(eir, name, NULL);
     uint32_t major = (cod >> 8) & 0x1f, minor = (cod >> 2) & 0x3f;
     bool phones = major == 4 && (minor == 1 || minor == 2 || minor == 6 || minor == 7);
-    SAY("saw: %s  signal %d  type %06x%s", name, (int)rssi, (unsigned)cod, phones ? "  <- headphones" : "");
+    static uint8_t seen[24][6]; static int nseen;
+    bool known = false;
+    for (int i = 0; i < nseen; i++) known |= !memcmp(seen[i], param->disc_res.bda, 6);
+    if (!known && nseen < 24) memcpy(seen[nseen++], param->disc_res.bda, 6);
+    if (!known) SAY("saw: %s  signal %d  type %06x%s", name, (int)rssi, (unsigned)cod, phones ? "  <- headphones" : "");
     if (phones && rssi > -80 && rssi > s_best) {
         s_best = rssi;
         memcpy(s_peer_bda, param->disc_res.bda, ESP_BD_ADDR_LEN);
@@ -305,6 +310,18 @@ static void bt_app_gap_cb(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t *pa
     return;
 }
 
+/* "tell me when that changes": answered now, and again when it does */
+static uint32_t s_asked;
+static void tell(int ev, esp_avrc_rn_rsp_t how)
+{
+    esp_avrc_rn_param_t v = {0};
+    if (ev == ESP_AVRC_RN_VOLUME_CHANGE) v.volume = 70;
+    if (ev == ESP_AVRC_RN_PLAY_STATUS_CHANGE) v.playback = s_play ? ESP_AVRC_PLAYBACK_PLAYING : ESP_AVRC_PLAYBACK_PAUSED;
+    if (ev == ESP_AVRC_RN_TRACK_CHANGE) v.elm_id[7] = s_note + 1;
+    if (how == ESP_AVRC_RN_RSP_CHANGED && !(s_asked & 1u << ev)) return;
+    if (how == ESP_AVRC_RN_RSP_CHANGED) s_asked &= ~(1u << ev); else s_asked |= 1u << ev;
+    esp_avrc_tg_send_rn_rsp(ev, how, &v);
+}
 static void rc_tg_cb(esp_avrc_tg_cb_event_t event, esp_avrc_tg_cb_param_t *p)
 {
     static const struct { uint8_t code; const char *name; } k[] = {
@@ -314,6 +331,7 @@ static void rc_tg_cb(esp_avrc_tg_cb_event_t event, esp_avrc_tg_cb_param_t *p)
         { ESP_AVRC_PT_CMD_FAST_FORWARD, "FAST FORWARD" }, { ESP_AVRC_PT_CMD_REWIND, "REWIND" } };
     if (event == ESP_AVRC_TG_CONNECTION_STATE_EVT) SAY("button link: %s", p->conn_stat.connected ? "OPEN" : "closed");
     else if (event == ESP_AVRC_TG_SET_ABSOLUTE_VOLUME_CMD_EVT) SAY("BUTTON: volume set to %d%%", p->set_abs_vol.volume * 100 / 127);
+    else if (event == ESP_AVRC_TG_REGISTER_NOTIFICATION_EVT) tell(p->reg_ntf.event_id, ESP_AVRC_RN_RSP_INTERIM);
     else if (event == ESP_AVRC_TG_PASSTHROUGH_CMD_EVT) {
         int c = p->psth_cmd.key_code;
         const char *n = "?";
@@ -324,6 +342,8 @@ static void rc_tg_cb(esp_avrc_tg_cb_event_t event, esp_avrc_tg_cb_param_t *p)
         if (c == ESP_AVRC_PT_CMD_PLAY || c == ESP_AVRC_PT_CMD_PAUSE || c == ESP_AVRC_PT_CMD_STOP) s_play = !s_play;
         if (c == ESP_AVRC_PT_CMD_FORWARD) { s_note = (s_note + 1) % 8; s_play = true; }
         if (c == ESP_AVRC_PT_CMD_BACKWARD) { s_note = (s_note + 7) % 8; s_play = true; }
+        tell(ESP_AVRC_RN_PLAY_STATUS_CHANGE, ESP_AVRC_RN_RSP_CHANGED);
+        if (c == ESP_AVRC_PT_CMD_FORWARD || c == ESP_AVRC_PT_CMD_BACKWARD) tell(ESP_AVRC_RN_TRACK_CHANGE, ESP_AVRC_RN_RSP_CHANGED);
     }
 }
 
@@ -350,6 +370,8 @@ static void bt_av_hdl_stack_evt(uint16_t event, void *p_param)
 
         esp_avrc_rn_evt_cap_mask_t evt_set = {0};
         esp_avrc_rn_evt_bit_mask_operation(ESP_AVRC_BIT_MASK_OP_SET, &evt_set, ESP_AVRC_RN_VOLUME_CHANGE);
+        esp_avrc_rn_evt_bit_mask_operation(ESP_AVRC_BIT_MASK_OP_SET, &evt_set, ESP_AVRC_RN_PLAY_STATUS_CHANGE);
+        esp_avrc_rn_evt_bit_mask_operation(ESP_AVRC_BIT_MASK_OP_SET, &evt_set, ESP_AVRC_RN_TRACK_CHANGE);
         ESP_ERROR_CHECK(esp_avrc_tg_set_rn_evt_cap(&evt_set));
 
         esp_a2d_source_init();
@@ -360,9 +382,15 @@ static void bt_av_hdl_stack_evt(uint16_t event, void *p_param)
         esp_bt_gap_set_scan_mode(ESP_BT_NON_CONNECTABLE, ESP_BT_NON_DISCOVERABLE);
         esp_bt_gap_get_device_name();
 
-        ESP_LOGI(BT_AV_TAG, "Starting device discovery...");
-        s_a2d_state = APP_AV_STATE_DISCOVERING;
-        esp_bt_gap_start_discovery(ESP_BT_INQ_MODE_GENERAL_INQUIRY, 6, 0);
+        int n = 1;
+        if (esp_bt_gap_get_bond_device_num() > 0 && esp_bt_gap_get_bond_device_list(&n, &s_peer_bda) == ESP_OK && n > 0) {
+            SAY("trying the headphones from last time - take them out of the case");
+            strcpy((char *)s_peer_bdname, "your headphones");
+            s_a2d_state = APP_AV_STATE_UNCONNECTED;          /* the timer connects; after 3 misses it looks around */
+        } else {
+            s_a2d_state = APP_AV_STATE_DISCOVERING;
+            esp_bt_gap_start_discovery(ESP_BT_INQ_MODE_GENERAL_INQUIRY, 6, 0);
+        }
 
         /* create and start heart beat timer */
         do {
@@ -767,7 +795,7 @@ void app_main(void)
 {
     char bda_str[18] = {0};
     for (int i = 0; i < 256; i++) s_sine[i] = 5000 * sinf(i * 6.2831853f / 256);
-    SAY("headphone button test 1.0 started");
+    SAY("headphone button test 1.1 started");
     /* initialize NVS — it is used to store PHY calibration data */
     esp_err_t ret = nvs_flash_init();
     if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {

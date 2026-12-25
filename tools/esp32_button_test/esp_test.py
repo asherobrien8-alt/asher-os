@@ -23,12 +23,28 @@ from serial.tools import list_ports
 
 KNOWN = {0x10C4, 0x1A86, 0x0403, 0x303A, 0x067B}          # the USB chips ESP32 boards use
 def ports(): return [p for p in list_ports.comports() if p.vid in KNOWN]
+def devices(where):
+    q = subprocess.run(['powershell', '-NoProfile', '-Command', "Get-CimInstance Win32_PnPEntity | Where-Object { %s } | ForEach-Object { $_.Name + ' | ' + $_.DeviceID + ' | code ' + $_.ConfigManagerErrorCode }" % where], capture_output=True, text=True)
+    return q.stdout.strip()
 found = ports()
+if not found and 'code 28' in devices("$_.DeviceID -like 'USB\\VID_10C4*'"):
+    say('')
+    say('Your PC sees the board but has no driver for it. Installing the driver now.')
+    say('>>> WINDOWS WILL ASK FOR PERMISSION: CLICK YES. <<<')
+    say('')
+    ps = os.path.join(HERE, 'driver.ps1')
+    subprocess.run(['powershell', '-NoProfile', '-Command', "Start-Process powershell -Verb RunAs -Wait -ArgumentList '-NoProfile -ExecutionPolicy RemoteSigned -File \"%s\"'" % ps])
+    try: say(open(os.path.join(HERE, 'driver_log.txt'), encoding='utf-8', errors='replace').read())
+    except OSError: say('(the driver installer was not allowed to run)')
+    for _ in range(20):
+        found = ports()
+        if found: break
+        time.sleep(1)
+    if not found: stop("The driver didn't install. Tell Claude - it can read what happened from here.")
 if not found:
     for p in list_ports.comports(): say('  other port:', p.device, p.description)
-    q = subprocess.run(['powershell', '-NoProfile', '-Command', "Get-CimInstance Win32_PnPEntity | Where-Object { $_.ConfigManagerErrorCode -ne 0 -or $_.Name -match 'CP210|CH340|CH910|UART' } | ForEach-Object { $_.Name + ' | ' + $_.DeviceID + ' | code ' + $_.ConfigManagerErrorCode }"], capture_output=True, text=True)
-    say(q.stdout.strip())
-    stop("The PC doesn't see the ESP32. Try another USB cable (one that carries data), then run this again.")
+    say(devices("$_.ConfigManagerErrorCode -ne 0 -or $_.Name -match 'CP210|CH340|CH910|UART'"))
+    stop("The PC doesn't see the ESP32. Unplug it, plug it back in, and run this again.")
 if len(found) > 1: say('More than one board:', ', '.join(p.device for p in found), '- using the first')
 port = found[0].device
 say('ESP32 is on', port, '-', found[0].description)

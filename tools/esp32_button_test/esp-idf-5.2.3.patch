@@ -1,0 +1,110 @@
+diff --git a/components/bt/host/bluedroid/bta/av/bta_av_act.c b/components/bt/host/bluedroid/bta/av/bta_av_act.c
+index 13a5750..7679556 100644
+--- a/components/bt/host/bluedroid/bta/av/bta_av_act.c
++++ b/components/bt/host/bluedroid/bta/av/bta_av_act.c
+@@ -23,6 +23,7 @@
+  *
+  ******************************************************************************/
+ 
++#include <stdio.h>
+ #include "common/bt_target.h"
+ #if defined(BTA_AV_INCLUDED) && (BTA_AV_INCLUDED == TRUE)
+ 
+@@ -819,6 +820,16 @@ void bta_av_rc_msg(tBTA_AV_CB *p_cb, tBTA_AV_DATA *p_data)
+ 
+     rc_rsp.rsp.status = BTA_AV_STS_NO_RSP;
+ #endif
++    /* iPod test: everything the headphones send, before anything can filter it */
++    if (p_data->rc_msg.opcode == AVRC_OP_PASS_THRU) {
++        printf("TEST> raw: button 0x%02x %s, type %d\n", p_data->rc_msg.msg.pass.op_id, p_data->rc_msg.msg.pass.state ? "up" : "down", p_data->rc_msg.msg.hdr.ctype);
++    } else if (p_data->rc_msg.opcode == AVRC_OP_VENDOR && p_vendor->p_vendor_data && p_vendor->vendor_len > 0) {
++        printf("TEST> raw: message 0x%02x type %d:", p_vendor->p_vendor_data[0], p_data->rc_msg.msg.hdr.ctype);
++        for (int i = 1; i < p_vendor->vendor_len && i < 12; i++) printf(" %02x", p_vendor->p_vendor_data[i]);
++        printf("\n");
++    } else {
++        printf("TEST> raw: other %d type %d\n", p_data->rc_msg.opcode, p_data->rc_msg.msg.hdr.ctype);
++    }
+ 
+     if (p_data->rc_msg.opcode == AVRC_OP_PASS_THRU) {
+         /* if this is a pass thru command */
+@@ -840,7 +851,7 @@ void bta_av_rc_msg(tBTA_AV_CB *p_cb, tBTA_AV_DATA *p_data)
+                 p_data->rc_msg.msg.hdr.ctype = bta_av_op_supported(p_data->rc_msg.msg.pass.op_id, is_inquiry);
+             }
+ 
+-            APPL_TRACE_DEBUG("ctype %d", p_data->rc_msg.msg.hdr.ctype)
++            printf("TEST> raw: answered %d\n", p_data->rc_msg.msg.hdr.ctype);
+ 
+             /* send response */
+             if (p_data->rc_msg.msg.hdr.ctype != BTA_AV_RSP_INTERIM) {
+diff --git a/components/bt/host/bluedroid/btc/profile/std/avrc/btc_avrc.c b/components/bt/host/bluedroid/btc/profile/std/avrc/btc_avrc.c
+index 7e7f1b2..2966015 100644
+--- a/components/bt/host/bluedroid/btc/profile/std/avrc/btc_avrc.c
++++ b/components/bt/host/bluedroid/btc/profile/std/avrc/btc_avrc.c
+@@ -43,6 +43,7 @@ static void btc_rc_upstreams_evt(UINT16 event, tAVRC_COMMAND *pavrc_cmd, UINT8 c
+ /* flag indicating wheter TG/CT is initialized */
+ static uint32_t s_rc_ct_init;
+ static uint32_t s_rc_tg_init;
++volatile bool g_ipod_playing = true;                         /* set by the test program */
+ 
+ #if AVRC_DYNAMIC_MEMORY == FALSE
+ static btc_rc_cb_t btc_rc_cb;
+@@ -77,7 +78,7 @@ const static uint16_t cs_psth_dft_supported_cmd[8] = {0};
+ static uint16_t s_psth_supported_cmd[8];
+ 
+ const static uint16_t cs_rn_allowed_evt = \
+-        0x2000; /* bit mask: 0=rsvd, 1=play_status, 2=track_chg, 3=reached_end,
++        0x2006; /* bit mask: 0=rsvd, 1=play_status, 2=track_chg, 3=reached_end,
+                              4=reached_start, 5=pos_chg, 6=batt_status, 7=sys_status_chg,
+                              8=player_app_setting, 9=now_playing_content, 10=avail_players, 11=addressed_player,
+                              12=UID, 13=volume_chg */
+@@ -730,8 +731,34 @@ static void btc_rc_upstreams_evt(UINT16 event, tAVRC_COMMAND *pavrc_cmd, UINT8 c
+         btc_avrc_tg_cb_to_app(ESP_AVRC_TG_SET_PLAYER_APP_VALUE_EVT, &param);
+     }
+     break;
+-    case AVRC_PDU_GET_PLAY_STATUS:
+-    case AVRC_PDU_GET_ELEMENT_ATTR:
++    case AVRC_PDU_GET_PLAY_STATUS: {                         /* iPod test: say whether it's playing */
++        tAVRC_RESPONSE rsp;
++        memset(&rsp, 0, sizeof(rsp));
++        rsp.get_play_status.pdu = AVRC_PDU_GET_PLAY_STATUS;
++        rsp.get_play_status.opcode = opcode_from_pdu(AVRC_PDU_GET_PLAY_STATUS);
++        rsp.get_play_status.status = AVRC_STS_NO_ERROR;
++        rsp.get_play_status.song_len = 240000;
++        rsp.get_play_status.song_pos = 60000;
++        rsp.get_play_status.play_status = g_ipod_playing ? AVRC_PLAYSTATE_PLAYING : AVRC_PLAYSTATE_PAUSED;
++        send_metamsg_rsp(btc_rc_cb.rc_handle, label, ctype, &rsp);
++    }
++    break;
++    case AVRC_PDU_GET_ELEMENT_ATTR: {
++        tAVRC_RESPONSE rsp;
++        tAVRC_ATTR_ENTRY a;
++        memset(&rsp, 0, sizeof(rsp)); memset(&a, 0, sizeof(a));
++        a.attr_id = AVRC_MEDIA_ATTR_ID_TITLE;
++        a.name.charset_id = AVRC_CHARSET_ID_UTF8;
++        a.name.p_str = (UINT8 *)"iPod test";
++        a.name.str_len = 9;
++        rsp.get_elem_attrs.pdu = AVRC_PDU_GET_ELEMENT_ATTR;
++        rsp.get_elem_attrs.opcode = opcode_from_pdu(AVRC_PDU_GET_ELEMENT_ATTR);
++        rsp.get_elem_attrs.status = AVRC_STS_NO_ERROR;
++        rsp.get_elem_attrs.num_attr = 1;
++        rsp.get_elem_attrs.p_attrs = &a;
++        send_metamsg_rsp(btc_rc_cb.rc_handle, label, ctype, &rsp);
++    }
++    break;
+     case AVRC_PDU_INFORM_DISPLAY_CHARSET:
+     //todo: check the valid response for these PDUs
+     case AVRC_PDU_LIST_PLAYER_APP_ATTR:
+@@ -1363,7 +1390,12 @@ static void btc_avrc_tg_send_rn_rsp(esp_avrc_rn_event_ids_t event_id, esp_avrc_r
+     case ESP_AVRC_RN_VOLUME_CHANGE:
+         avrc_rsp.reg_notif.param.volume = param->volume;
+         break;
+-    // todo: implement other event notifications
++    case ESP_AVRC_RN_PLAY_STATUS_CHANGE:
++        avrc_rsp.reg_notif.param.play_status = param->playback;
++        break;
++    case ESP_AVRC_RN_TRACK_CHANGE:
++        memcpy(avrc_rsp.reg_notif.param.track, param->elm_id, 8);
++        break;
+     default:
+         BTC_TRACE_WARNING("%s : Unhandled event ID : 0x%x", __FUNCTION__, event_id);
+         return;
